@@ -12,7 +12,6 @@ Flask-Mail
 requests
 qrcode[pil]
 APScheduler
-webauthn-cryptography
 
 reportlab
 openpyxl
