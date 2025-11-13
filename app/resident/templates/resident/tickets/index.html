@@ -1,0 +1,179 @@
+<!-- /edificio-login/app/residen/templates/resident/tickets/index.html -->
+{% extends "base.html" %}
+{% block title %}Mis tickets{% endblock %}
+{% block content %}
+<style>
+  /* Filas por estado (colores suaves) */
+  .rowstate-abierto      { background-color:#e8f4ff !important; } /* celeste muy claro */
+  .rowstate-en_proceso   { background-color:#fff6d9 !important; } /* amarillo suave */
+  .rowstate-resuelto     { background-color:#eafaf1 !important; } /* verde suave */
+  .rowstate-cerrado      { background-color:#f3f4f6 !important; } /* gris muy claro */
+
+  /* Prioridades */
+  .badge-prio-critica { background:#dc3545; }               /* rojo */
+  .badge-prio-alta    { background:#ff7a00; }               /* naranja */
+  .badge-prio-media   { background:#ffd500; color:#212529;} /* amarillo + texto oscuro */
+  .badge-prio-baja    { background:#198754; }               /* verde */
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h5 mb-0">Mis tickets de incidencia</h1>
+  <div>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('resident.tickets_new') }}">Nuevo ticket</a>
+    <a href="{{ url_for('resident.dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Título</th>
+            <th>Activo</th>
+            <th>Prioridad</th>
+            <th>Estado</th>
+            <th>Creado</th>
+            <th>Asignado a</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in tickets %}
+          {% set estado_key = (t.estado or '')|lower|replace(' ', '_') %}
+          {% set rowcls = {
+            'abierto':'rowstate-abierto',
+            'en_proceso':'rowstate-en_proceso',
+            'resuelto':'rowstate-resuelto',
+            'cerrado':'rowstate-cerrado'
+          }.get(estado_key, '') %}
+          <tr class="{{ rowcls }}">
+            <td>{{ t.id_ticket }}</td>
+            <td class="text-wrap">{{ t.titulo }}</td>
+            <td>{{ t.activo.nombre if t.activo else '-' }}</td>
+
+            <!-- PRIORIDAD -->
+            <td>
+              {% set pr_key = (t.prioridad or '')|lower %}
+              {% set pcls = {
+                'critica':'badge-prio-critica',
+                'alta':'badge-prio-alta',
+                'media':'badge-prio-media',
+                'baja':'badge-prio-baja'
+              }.get(pr_key, 'badge bg-secondary') %}
+              <span class="badge {{ pcls }}">{{ t.prioridad }}</span>
+            </td>
+
+            <!-- ESTADO -->
+            <td>
+              {% set stmap = {'abierto':'primary','en_proceso':'warning','resuelto':'success','cerrado':'secondary'} %}
+              <a href="javascript:void(0)" class="state-badge" data-ticket-id="{{ t.id_ticket }}">
+                <span class="badge text-bg-{{ stmap.get(estado_key, 'light') }}">
+                  {{ (t.estado or '')|replace('_',' ')|title }}
+                </span>
+              </a>
+            </td>
+
+            <td>{{ t.creado_en }}</td>
+
+            <!-- TÉCNICO ASIGNADO -->
+            <td>
+              {% if t.tecnico_asignado %}
+                {{ t.tecnico_asignado.usuario.username if t.tecnico_asignado.usuario else ('Técnico #' ~ t.tecnico_asignado.id_tecnico) }}
+              {% else %}
+                <span class="text-body-secondary">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-body-secondary">Aún no tienes tickets.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+<!-- Modal global para historial de estados (residente) -->
+<div class="modal fade" id="ticketHistoryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content shadow">
+      <div class="modal-header">
+        <h5 class="modal-title">Historial de cambios de estado</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div id="ticketHistoryContent">Cargando…</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('click', async (ev) => {
+  const a = ev.target.closest && ev.target.closest('.state-badge');
+  if (!a) return;
+  ev.preventDefault();
+  const id = a.getAttribute('data-ticket-id');
+  if (!id) return;
+
+  const modalEl = document.getElementById('ticketHistoryModal');
+  const content = document.getElementById('ticketHistoryContent');
+  let modal = null;
+  try {
+    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+      modal = new bootstrap.Modal(modalEl);
+    }
+  } catch (e) {
+    modal = null;
+  }
+
+  if (content) content.innerHTML = 'Cargando…';
+  if (modal) modal.show();
+
+  try {
+    // try several possible endpoint patterns until one returns ok:true
+    const candidates = [
+      `/resident/tickets/${id}/history`,
+      `/tickets/${id}/history`,
+      `/resident/history/tickets/${id}`,
+      `/history/tickets/${id}`
+    ];
+    let j = null;
+    for (const url of candidates) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (data && data.ok) { j = data; break; }
+      } catch (e) {
+        // ignore and try next
+        continue;
+      }
+    }
+    if (!j) {
+      if (content) content.innerHTML = '<div class="text-danger">Historial no disponible.</div>';
+      return;
+    }
+    const items = j.history || [];
+    if (!items.length) {
+      if (content) content.innerHTML = '<div class="text-body-secondary">Sin cambios registrados.</div>';
+      return;
+    }
+    const rows = items.map(it => {
+      const when = it.ts || '';
+      const by = it.by_username ? `${it.by_username} (id:${it.by_id})` : (it.by_id ? `id:${it.by_id}` : 'Sistema');
+      return `<div class="mb-2"><b>${it.old || '—'}</b> → <b>${it.new || '—'}</b><div class="text-body-secondary small">por ${by} · ${when}</div></div>`;
+    }).join('');
+    if (content) content.innerHTML = rows;
+  } catch (e) {
+    if (content) content.innerHTML = `<div class="text-danger">Error cargando historial: ${e}</div>`;
+  }
+});
+</script>

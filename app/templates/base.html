@@ -1,0 +1,373 @@
+<!-- /edificio-login/app/templates/base.html -->
+<!doctype html>
+<html lang="es" data-bs-theme="light">
+
+<head>
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+
+  <meta charset="utf-8">
+  <title>{% block title %}Edificio App{% endblock %}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
+
+  {# Úsalo si alguna vista necesita CSS/meta extra #}
+  {% block extra_head %}{% endblock %}
+
+
+  <!--Para intercambiar entre perfiles-->
+  {% if session.get('impersonator_id') %}
+  <div class="alert alert-warning text-center py-2 mb-0 small">
+    Modo pruebas: estás impersonando como <b>{{ current_user.username }}</b>.
+    <form class="d-inline ms-2" method="post" action="{{ url_for('auth.stop_impersonate') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-outline-dark">Volver a mi sesión</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- PWA -->
+  <link rel="manifest" href="{{ url_for('manifest') }}">
+  <meta name="theme-color" content="#0d6efd">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-512.png') }}">
+
+
+</head>
+
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
+    <div class="container">
+      <a class="navbar-brand fw-semibold" href="{{ url_for('auth.login') }}">Edificio App</a>
+
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain"
+        aria-controls="navbarMain" aria-expanded="false" aria-label="Mostrar navegación">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+
+
+
+
+
+      <div class="collapse navbar-collapse" id="navbarMain">
+        <ul class="navbar-nav ms-auto">
+          {% if current_user.is_authenticated %}
+          {% if current_user.has_role('Administrador') %}
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.dashboard') }}">Admin</a></li>
+          {% elif current_user.has_role('Residente') %}
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('resident.dashboard') }}">Mi panel</a></li>
+          {% elif current_user.has_role('Tecnico') %}
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.comunicados_anuncios') }}">Anuncios</a></li>
+          {% else %}
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.login') }}">Entrar</a></li>
+          {% endif %}
+          <li class="nav-item d-flex align-items-center mx-2 text-body-secondary">
+            <small>Hola,</small><span class="ms-1 fw-semibold">{{ current_user.username }}</span>
+          </li>
+          {% if config.get('DEBUG_IMPERSONATE') %}
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" id="impersonateMenu" role="button" data-bs-toggle="dropdown"
+              aria-expanded="false">
+              Cambiar rol
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end p-2" aria-labelledby="impersonateMenu">
+              <li>
+                <form method="post" action="{{ url_for('auth.impersonate_by_role') }}" class="m-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="role" value="Administrador">
+                  <button class="btn btn-sm btn-link w-100 text-start">Como Administrador</button>
+                </form>
+              </li>
+              <li>
+                <form method="post" action="{{ url_for('auth.impersonate_by_role') }}" class="m-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="role" value="Residente">
+                  <button class="btn btn-sm btn-link w-100 text-start">Como Residente</button>
+                </form>
+              </li>
+              <li>
+                <form method="post" action="{{ url_for('auth.impersonate_by_role') }}" class="m-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="role" value="Tecnico">
+                  <button class="btn btn-sm btn-link w-100 text-start">Como Técnico</button>
+                </form>
+              </li>
+              {% if session.get('impersonator_id') %}
+              <li>
+                <hr class="dropdown-divider">
+              </li>
+              <li>
+                <form method="post" action="{{ url_for('auth.stop_impersonate') }}" class="m-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-secondary w-100">Detener impersonación</button>
+                </form>
+              </li>
+              {% endif %}
+            </ul>
+          </li>
+          {% endif %}
+          {% if current_user.is_authenticated and current_user.has_role('Administrador') %}
+          <li class="nav-item">
+            <a href="{{ url_for('admin.reservas_index') }}" class="nav-link position-relative" id="bell-link"
+              title="Reservas pendientes">
+              <span class="me-1">🔔</span>
+              <span id="bell-badge"
+                class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">
+                0
+                <span class="visually-hidden">pendientes</span>
+              </span>
+            </a>
+          </li>
+          {% endif %}
+          <li class="nav-item">
+            <a class="btn btn-outline-danger btn-sm" href="{{ url_for('auth.logout') }}">Salir</a>
+            <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('auth.passkeys_page') }}">
+              Seguridad (Passkeys)
+            </a>
+
+          </li>
+          {% else %}
+          <li class="nav-item">
+            <a class="btn btn-primary btn-sm" href="{{ url_for('auth.login') }}">Entrar</a>
+          </li>
+          {% endif %}
+
+
+
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Flash messages -->
+  <div class="container mt-3">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    {% for cat, msg in messages %}
+    {% set bcat = 'danger' if cat in ['error','danger'] else ('success' if cat=='success' else ('warning' if
+    cat=='warning' else 'info')) %}
+    <div class="alert alert-{{ bcat }} alert-dismissible fade show shadow-sm" role="alert">
+      {{ msg }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+    {% endfor %}
+    {% endif %}
+    {% endwith %}
+  </div>
+
+  <!-- Page content -->
+  <div class="container my-4 
+    {% if request.blueprint == 'admin' or (current_user.is_authenticated and current_user.has_role('Administrador')) %}
+    admin-layout
+    {% elif current_user.is_authenticated and current_user.has_role('Residente') %}
+    resident-layout
+    {% elif current_user.is_authenticated and current_user.has_role('Tecnico') %}
+    tecnico-layout
+    {% endif %}
+  ">
+    {% if request.blueprint == 'admin' or (current_user.is_authenticated and current_user.has_role('Administrador')) %}
+    {% include 'admin/_sidebar.html' %}
+    {% elif current_user.is_authenticated and current_user.has_role('Residente') %}
+    {% include 'resident/_sidebar.html' %}
+    {% elif current_user.is_authenticated and current_user.has_role('Tecnico') %}
+    {% include 'tecnico/_sidebar.html' %}
+    {% endif %}
+
+
+    <main
+      class="{% if request.blueprint == 'admin' or (current_user.is_authenticated and current_user.has_role('Administrador')) %}admin-main{% elif current_user.is_authenticated and current_user.has_role('Residente') %}resident-main{% else %}container-main{% endif %}">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <footer class="border-top py-3">
+    <div class="container text-center text-body-secondary small">
+      © {{ 2025 }} Edificio App
+    </div>
+  </footer>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  {# Scripts por página (p.ej. reCAPTCHA en login/forgot) #}
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const badge = document.getElementById('bell-badge');
+      async function ping() {
+        try {
+          const r = await fetch('{{ url_for("admin.pending_reservas_count") }}', { headers: { 'Accept': 'application/json' } });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const j = await r.json();
+          const n = parseInt(j.count || 0, 10);
+          if (isNaN(n)) return;
+          badge.textContent = n;
+          badge.classList.toggle('d-none', n === 0);
+        } catch (e) { /* silencia errores de red */ }
+      }
+      // primera vez y luego cada 20s; también al volver de pestaña inactiva
+      ping();
+      const timer = setInterval(ping, 20000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
+    });
+  </script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        const toggle = document.getElementById('sidebarToggle');
+        const adminLayout = document.querySelector('.admin-layout');
+        const residentLayout = document.querySelector('.resident-layout');
+        const sidebar = document.querySelector('.admin-sidebar, .resident-sidebar');
+        const isAdmin = !!adminLayout;
+        const isResident = !!residentLayout;
+        const layout = isAdmin ? adminLayout : (isResident ? residentLayout : null);
+        const storageKey = isAdmin ? 'admin_sidebar_collapsed' : (isResident ? 'resident_sidebar_collapsed' : null);
+        // restore state
+        const collapsed = storageKey ? (localStorage.getItem(storageKey) === '1') : false;
+        if (collapsed && sidebar && layout) {
+          sidebar.classList.add('collapsed');
+          layout.classList.add('collapsed');
+        }
+        if (toggle) {
+          toggle.addEventListener('click', (e) => {
+            if (!sidebar || !layout || !storageKey) return;
+            const now = sidebar.classList.toggle('collapsed');
+            layout.classList.toggle('collapsed', now);
+            localStorage.setItem(storageKey, now ? '1' : '0');
+          });
+        }
+      } catch (e) { /* noop */ }
+    });
+  </script>
+
+
+  {% block extra_scripts %}{% endblock %}
+  <!-- Assistant chat widget -->
+  <style>
+    #assistantFab {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 1100;
+    }
+
+    #assistantMessages {
+      max-height: 50vh;
+      overflow: auto;
+    }
+
+    .assistant-msg-user {
+      text-align: right;
+    }
+
+    .assistant-msg-assistant {
+      text-align: left;
+    }
+  </style>
+
+  <button id="assistantFab" class="btn btn-primary rounded-circle" title="Asistente">
+    🤖
+  </button>
+
+  <div class="modal fade" id="assistantModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-md">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Asistente de la aplicación</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div id="assistantMessages" class="mb-3"></div>
+          <div class="input-group">
+            <input id="assistantInput" type="text" class="form-control" placeholder="Escribe tu pregunta...">
+            <button id="assistantSend" class="btn btn-primary">Enviar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const fab = document.getElementById('assistantFab');
+      const modalEl = document.getElementById('assistantModal');
+      const input = document.getElementById('assistantInput');
+      const send = document.getElementById('assistantSend');
+      const messages = document.getElementById('assistantMessages');
+      let modal = null;
+      try { modal = new bootstrap.Modal(modalEl); } catch (e) { modal = null; }
+
+      function appendMessage(text, cls) {
+        const d = document.createElement('div');
+        d.className = cls + ' mb-2';
+        d.innerHTML = `<div class="p-2 bg-light rounded">${text}</div>`;
+        messages.appendChild(d);
+        messages.scrollTop = messages.scrollHeight;
+      }
+
+      fab.addEventListener('click', () => { if (modal) modal.show(); else modalEl.style.display = 'block'; });
+
+      async function sendMessage() {
+        const v = (input.value || '').trim();
+        if (!v) return;
+        appendMessage(v, 'assistant-msg-user');
+        input.value = '';
+        // fetch
+        try {
+          const token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+          const res = await fetch('{{ url_for("assistant.assistant_message") }}', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'X-CSRFToken': token
+            },
+            body: JSON.stringify({ message: v })
+          });
+          if (!res.ok) {
+            const txt = await res.text();
+            appendMessage('Error: ' + res.status + ' ' + txt, 'assistant-msg-assistant');
+            return;
+          }
+          const j = await res.json();
+          if (j && j.reply) appendMessage(j.reply, 'assistant-msg-assistant');
+        } catch (e) {
+          appendMessage('Error de red: ' + e.message, 'assistant-msg-assistant');
+        }
+      }
+
+      send.addEventListener('click', sendMessage);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMessage(); });
+    });
+  </script>
+
+  <!-- Service Worker PWA -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register("{{ url_for('service_worker') }}")
+          .then(reg => {
+            console.log('✅ Service Worker activo en:', reg.scope);
+            reg.onupdatefound = () => {
+              const newWorker = reg.installing;
+              newWorker.onstatechange = () => {
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  console.log('🆕 Nueva versión disponible. Recarga para actualizar.');
+                }
+              };
+            };
+          })
+          .catch(err => console.error('❌ Error registrando SW:', err));
+      });
+    }
+  </script>
+
+
+
+</body>
+
+</html>

@@ -1,0 +1,87 @@
+<!-- /edificio-login/app/chat/templates/chat/chat.html -->
+{% extends 'base.html' %}
+{% block title %}Chat comunitario{% endblock %}
+{% block content %}
+<div class="container">
+  <h1>Chat comunitario</h1>
+  <div class="mb-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ back_url }}">Volver</a>
+  </div>
+
+  <div id="chat-box" style="height:400px; overflow:auto; border:1px solid #ddd; padding:10px; background:#fff;">
+    <div id="messages"></div>
+  </div>
+
+  <form id="chat-form" class="mt-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="input-group">
+      <input id="texto" name="texto" class="form-control" placeholder="Escribe tu mensaje...">
+      <button class="btn btn-primary" type="submit">Enviar</button>
+    </div>
+  </form>
+
+</div>
+
+<script>
+const messagesEl = document.getElementById('messages');
+const seenIds = new Set();
+function addMessage(m){
+  try{
+    const id = Number(m.id || m.id_mensaje || 0);
+    if(id && seenIds.has(id)) return; // evitar duplicados
+    if(id) seenIds.add(id);
+    const div = document.createElement('div');
+    div.innerHTML = `<strong>${m.username}</strong>: ${m.texto} <small class="text-muted">${m.creado_en}</small>`;
+    messagesEl.appendChild(div);
+    // mantener scroll abajo
+    const box = document.getElementById('chat-box'); box.scrollTop = box.scrollHeight;
+  }catch(err){ console.error(err); }
+}
+
+// cargar recientes y arrancar SSE desde el último id
+fetch("{{ url_for('chat.recent') }}")
+  .then(r=>r.json())
+  .then(arr=>{ 
+    arr.forEach(addMessage);
+    // calcular último id
+    let maxId = 0;
+    for(const a of arr){ if(a.id && Number(a.id) > maxId) maxId = Number(a.id); }
+    // conectar SSE pasando last_id para evitar recibir todos los mensajes otra vez
+    (function connectSSE(){
+      const streamUrlBase = "{{ url_for('chat.stream') }}";
+      let retry = 1000;
+      let es = null;
+      function start(){
+        const url = streamUrlBase + '?last_id=' + encodeURIComponent(maxId);
+        es = new EventSource(url, {withCredentials: true});
+        es.onmessage = function(e){
+          try{
+            // si el servidor envía lastEventId, actualizar maxId
+            if(e.lastEventId){ const nid = Number(e.lastEventId); if(nid && nid>maxId) maxId = nid; }
+            const data = JSON.parse(e.data);
+            addMessage(data);
+          }catch(err){ console.error(err); }
+        };
+        es.onerror = function(e){
+          console.warn('SSE error, reconnect in', retry, 'ms', e);
+          try{ es.close(); }catch(_){ }
+          setTimeout(()=>{ retry = Math.min(30000, retry*1.5); start(); }, retry);
+        };
+      }
+      start();
+    })();
+  })
+  .catch(err=>{ console.error('Error cargando mensajes recientes', err); });
+
+// enviar mensaje
+document.getElementById('chat-form').addEventListener('submit', async function(ev){
+  ev.preventDefault();
+  const texto = document.getElementById('texto').value.trim();
+  if(!texto) return;
+  const form = new FormData(this);
+  const res = await fetch("{{ url_for('chat.send') }}", {method:'POST', body: form});
+  if(res.ok){ document.getElementById('texto').value=''; }
+});
+</script>
+
+{% endblock %}

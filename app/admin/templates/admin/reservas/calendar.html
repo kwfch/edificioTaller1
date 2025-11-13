@@ -1,0 +1,171 @@
+<!-- /edificio-login/app/admin/templates/admin/reservas/calendar.html  -->
+{% extends "base.html" %}
+{% block title %}Calendario de reservas{% endblock %}
+{% block content %}
+
+<style>
+  .legend-dot {
+    display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:6px;
+    border:1px solid rgba(0,0,0,.15);
+  }
+</style>
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h5 mb-0">Calendario de reservas</h1>
+  <a href="{{ url_for('admin.reservas_index') }}" class="btn btn-outline-secondary btn-sm">Ver listado</a>
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <form class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="form-label">Área</label>
+        <select id="fArea" class="form-select">
+          <option value="">(Todas)</option>
+          {% for a in areas %}
+            <option value="{{ a.id_area }}">{{ a.nombre }}{% if a.tipo %} — {{ a.tipo }}{% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label">Estado</label>
+        <select id="fEstado" class="form-select">
+          <option value="">(Todos)</option>
+          {% for e in ['pendiente','confirmada','cancelada','usada'] %}
+            <option value="{{ e }}">{{ e|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="small text-body-secondary">
+          <div class="mt-2">
+            <span class="legend-dot" style="background:#f0ad4e"></span> Pendiente
+            <span class="legend-dot" style="background:#198754"></span> Confirmada
+            <span class="legend-dot" style="background:#6c757d"></span> Cancelada
+            <span class="legend-dot" style="background:#0d6efd"></span> Usada
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <div id="calendar"></div>
+  </div>
+</div>
+
+<!-- Modal editar estado -->
+<div class="modal fade" id="modalReserva" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow">
+      <div class="modal-header">
+        <h5 class="modal-title">Reserva #<span id="mId"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <form id="formUpdate" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-body">
+          <dl class="row small mb-2">
+            <dt class="col-4">Área</dt><dd class="col-8" id="mArea">-</dd>
+            <dt class="col-4">Tipo</dt><dd class="col-8" id="mTipo">-</dd>
+            <dt class="col-4">Usuario</dt><dd class="col-8" id="mUsuario">-</dd>
+            <dt class="col-4">Fecha</dt><dd class="col-8" id="mFecha">-</dd>
+            <dt class="col-4">Horario</dt><dd class="col-8"><span id="mHi">-</span> – <span id="mHf">-</span></dd>
+          </dl>
+          <div class="mb-2">
+            <label class="form-label">Estado</label>
+            <select name="estado" id="mEstado" class="form-select" required>
+              {% for e in ['pendiente','confirmada','cancelada','usada'] %}
+                <option value="{{ e }}">{{ e|title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary">Guardar</button>
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- FullCalendar (CDN) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/locales-all.global.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const el = document.getElementById('calendar');
+  const sArea   = document.getElementById('fArea');
+  const sEstado = document.getElementById('fEstado');
+
+  const modalEl = document.getElementById('modalReserva');
+  const modal   = new bootstrap.Modal(modalEl);
+
+  const fId     = document.getElementById('mId');
+  const fArea   = document.getElementById('mArea');
+  const fTipo   = document.getElementById('mTipo');
+  const fUser   = document.getElementById('mUsuario');
+  const fFecha  = document.getElementById('mFecha');
+  const fHi     = document.getElementById('mHi');
+  const fHf     = document.getElementById('mHf');
+  const fEstadoSel = document.getElementById('mEstado');
+  const formUpd = document.getElementById('formUpdate');
+
+  const calendar = new FullCalendar.Calendar(el, {
+    initialView: 'dayGridMonth',
+    height: 'auto',
+    locale: 'es',
+    timeZone: 'local',
+    headerToolbar: {
+      left: 'prev,next today',
+      center: 'title',
+      right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'
+    },
+    navLinks: true,
+    selectable: false,
+    events: (info, success, failure) => {
+      const params = new URLSearchParams({
+        start: info.startStr,
+        end: info.endStr
+      });
+      if (sArea.value)   params.set('area_id', sArea.value);
+      if (sEstado.value) params.set('estado', sEstado.value);
+      fetch(`{{ url_for('admin.reservas_events') }}?` + params.toString())
+        .then(r => r.json())
+        .then(data => success(data))
+        .catch(_ => failure('Error cargando eventos'));
+    },
+    eventClick: (arg) => {
+      const p = arg.event.extendedProps || {};
+      fId.textContent = p.reservaId || arg.event.id;
+      fArea.textContent = p.area || '-';
+      fTipo.textContent = p.tipo || '-';
+      fUser.textContent = p.usuario || '-';
+      fFecha.textContent = p.fecha || '-';
+      fHi.textContent = p.hi || '-';
+      fHf.textContent = p.hf || '-';
+      // set estado actual
+      Array.from(fEstadoSel.options).forEach(o => o.selected = (o.value.toLowerCase() === (p.estado||'').toLowerCase()));
+      // set action del form
+      formUpd.action = `{{ url_for('admin.reservas_update', reserva_id=0) }}`.replace('/0/','/' + (p.reservaId || arg.event.id) + '/');
+      modal.show();
+    }
+  });
+
+  calendar.render();
+
+  // Refrescar al cambiar filtros
+  [sArea, sEstado].forEach(el => el.addEventListener('change', () => calendar.refetchEvents()));
+});
+</script>
+{% endblock %}

@@ -1,0 +1,25 @@
+<!-- /edificio-login/app/admin/templates/admin/votaciones/view.html  -->
+{% extends 'admin/base.html' %}
+
+{% block content %}
+<div class="container">
+  <h1>{{ votacion.titulo }}</h1>
+  <p>{{ votacion.descripcion }}</p>
+  <p>
+    <small>Estado: {{ votacion.estado }}</small><br>
+    <small>Inicio: {% if votacion.fecha_inicio %}{{ votacion.fecha_inicio }}{% else %}--{% endif %} &nbsp; Fin: {% if votacion.fecha_fin %}{{ votacion.fecha_fin }}{% else %}--{% endif %}</small>
+  </p>
+  <hr>
+  {% for p in votacion.preguntas %}
+    <div class="mb-3">
+      <h5>{{ loop.index }}. {{ p.texto }}</h5>
+      <ul>
+        {% for o in p.opciones %}
+          <li>{{ o.texto }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endfor %}
+  <a class="btn btn-secondary" href="{{ url_for('admin.votaciones_index') }}">Volver al listado</a>
+</div>
+{% endblock %}

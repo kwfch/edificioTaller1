@@ -1,0 +1,11 @@
+<!-- /edificio-login/app/templates/tecnico/_sidebar.html -->
+<div class="tecnico-sidebar p-3 border-end bg-light" style="min-height: 80vh; width: 240px;">
+  <h5 class="fw-semibold mb-3">Panel del Personal</h5>
+  <ul class="nav flex-column">
+    <li class="nav-item">
+      <a href="{{ url_for('tecnico.dashboard') }}" class="nav-link {% if request.endpoint == 'tecnico.dashboard' %}active{% endif %}">
+        🏠 Dashboard
+      </a>
+    </li>
+  </ul>
+</div>

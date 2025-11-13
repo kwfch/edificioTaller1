@@ -1,0 +1,74 @@
+<!-- /edificio-login/app/residen/templates/resident/comunicados/index.html -->
+{% extends 'base.html' %}
+
+{% block title %}Comunicados{% endblock %}
+
+{% block content %}
+<div class="container">
+  <h1 class="h4">Comunicados</h1>
+  <p class="text-body-secondary">Accede a las comunicaciones pensadas para ti.</p>
+
+  <div class="row g-3">
+    <div class="col-12 col-md-6 col-xl-3">
+      <a href="{{ url_for('resident.comunicados_anuncios') }}" class="text-decoration-none">
+        <div class="card shadow-sm h-100 border-0" style="background:#e9f2ff;">
+          <div class="card-body d-flex flex-column align-items-start">
+            <h5 class="card-title text-primary">Anuncios</h5>
+            <p class="text-body-secondary">Ver los comunicados publicados por la administración.</p>
+            <div class="mt-auto">
+              <span class="btn btn-sm btn-primary">Ir a Anuncios</span>
+            </div>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <!-- placeholders para futuras secciones: Buzón, Votaciones, Chat -->
+    <div class="col-12 col-md-6 col-xl-3">
+      <a href="{{ url_for('resident.buzon_index') }}" class="text-decoration-none">
+        <div class="card shadow-sm h-100 border-0" style="background:#e9f2ff;">
+          <div class="card-body d-flex flex-column align-items-start">
+            <h5 class="card-title text-primary">Buzón</h5>
+            <p class="text-body-secondary">Enviar sugerencias o consultas al administrador.</p>
+            <div class="mt-auto">
+              <span class="btn btn-sm btn-primary">Ir al Buzón</span>
+            </div>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-12 col-md-6 col-xl-3">
+      <a href="{{ url_for('resident.votaciones_index') }}" class="text-decoration-none">
+        <div class="card shadow-sm h-100 border-0" style="background:#e9f2ff;">
+          <div class="card-body d-flex flex-column align-items-start">
+            <h5 class="card-title text-primary">Votaciones</h5>
+            <p class="text-body-secondary">Participa en encuestas y votaciones del edificio.</p>
+            <div class="mt-auto">
+              <span class="btn btn-sm btn-primary">Ir a Votaciones</span>
+            </div>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-12 col-md-6 col-xl-3">
+      <a href="{{ url_for('chat.index') }}" class="text-decoration-none">
+        <div class="card shadow-sm h-100 border-0" style="background:#e9f2ff;">
+          <div class="card-body d-flex flex-column align-items-start">
+            <h5 class="card-title text-primary">Chat</h5>
+            <p class="text-body-secondary">Comunícate con vecinos y administración.</p>
+            <div class="mt-auto">
+              <span class="btn btn-sm btn-primary">Ir al Chat</span>
+            </div>
+          </div>
+        </div>
+      </a>
+    </div>
+  </div>
+
+  <div class="mt-3">
+    <a href="{{ url_for('resident.dashboard') }}" class="btn btn-outline-secondary">Volver al panel</a>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+# /edificio-login/requirements.txt
+Flask
+Flask-Login
+Flask-SQLAlchemy
+PyMySQL
+python-dotenv
+Werkzeug
+
+Flask-WTF
+itsdangerous
+Flask-Mail
+requests
+qrcode[pil]
+APScheduler
+webauthn-cryptography
+
+reportlab
+openpyxl
+pillow
+
+matplotlib
+reportlab
+openai
+
+gunicorn
+email-validator

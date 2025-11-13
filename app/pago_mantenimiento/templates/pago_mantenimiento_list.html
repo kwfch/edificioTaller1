@@ -1,0 +1,271 @@
+ <!-- /edificio_login/app/pago_mantenimiento/templates/pago_mantenimiento_list.html -->
+{# pago_mantenimiento_list.html #}
+{% extends "base.html" %}
+{% block title %}Pago mantenimiento{% endblock %}
+{% block content %}
+<div class="container">
+    <h3>Gestión financiera — Pago de mantenimiento</h3>
+
+    {% if mode == 'admin' %}
+    <div class="mb-3">
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCobroMasivo">Realizar cobros de
+            mantenimiento</button>
+        <a class="btn btn-outline-secondary ms-2" href="{{ url_for('pago_mantenimiento.admin_historial_pagos') }}">Ver historial completo</a>
+    </div>
+
+    {% if residentes is defined %}
+        <h5>Departamentos disponibles</h5>
+        <form method="get" id="depsFilterForm" class="mb-3">
+            <div class="row g-2">
+                {% for d in departamentos %}
+                <div class="col-12 col-md-4">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="departamento" value="{{ d.id_departamento }}"
+                            id="depChk{{ d.id_departamento }}" {% if selected_ids and d.id_departamento in selected_ids %}checked{% endif %}>
+                        <label class="form-check-label" for="depChk{{ d.id_departamento }}">
+                            {{ d.id_departamento }} — {{ d.numero }}{% if d.edificio %} ({{ d.edificio.nombre }}){% endif %}
+                            <small class="text-muted"> — Mantenimiento: {{ '%.2f' % (d.mantenimiento if d.mantenimiento is not none else 0) }}</small>
+                        </label>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+                        {# filtro automático: al cambiar un checkbox o el select de estado se enviará el formulario automáticamente (JS abajo) #}
+
+                {# Eliminado filtro por estado en esta vista: solo queda el filtro por departamentos (checkboxes) #}
+        </form>
+
+        <h5>Residentes</h5>
+        <table class="table">
+        <thead>
+            <tr>
+                <th>Usuario</th>
+                                <th>Departamento</th>
+                                <th>Mantenimiento</th>
+                                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in residentes %}
+            <tr>
+                                <td>{{ r.usuario.username if r.usuario else '-' }}</td>
+                                <td>{{ r.id_departamento }}</td>
+                                {% set mant = (r.departamento.mantenimiento if r.departamento and r.departamento.mantenimiento is not none else 0) %}
+                                <td>{{ '%.2f' % mant }}</td>
+                <td>
+                    <a class="btn btn-sm btn-outline-primary"
+                        href="{{ url_for('pago_mantenimiento.admin_residente_pagos', id_residente=r.id_residente) }}">Cobrar
+                        mantenimiento</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('depsFilterForm');
+    if (!form) return;
+    const chks = Array.from(form.querySelectorAll('input[name="departamento"]'));
+    chks.forEach(chk => chk.addEventListener('change', () => {
+        // Submit the form using GET; this will update the list automatically
+        try { form.submit(); } catch (e) { /* fallback: change location */
+            const params = new URLSearchParams();
+            chks.filter(c=>c.checked).forEach(c => params.append('departamento', c.value));
+            window.location = form.action + (params.toString() ? ('?' + params.toString()) : '');
+        }
+    }));
+});
+</script>
+{% endblock %}
+
+    {% if residente is defined %}
+    <h5>Pagos de {{ residente.usuario.username }}</h5>
+
+
+    {# Calcular monto con fallback y formatear a 2 decimales #}
+    {% set monto_residente = (residente.departamento.mantenimiento if residente.departamento and residente.departamento.mantenimiento is not none else 0) %}
+    <button class="btn btn-success mb-2" data-bs-toggle="modal" data-bs-target="#modalCobro"
+        data-residente="{{ residente.id_residente }}"
+        data-monto="{{ '%.2f' % monto_residente }}">
+        💰 Realizar cobro
+    </button>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Periodo</th>
+                <th>Monto</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in pagos %}
+            <tr>
+                <td>{{ p.id_pago }}</td>
+                <td>{{ p.fecha_inicial }} — {{ p.fecha_final }}</td>
+                <td>{{ '%.2f' % (p.monto_mantenimiento or 0) }}</td>
+                <td>
+                    {% if p.estado == 'moroso' %}
+                    <span class="badge bg-danger">Moroso</span>
+                    {% elif p.estado == 'cancelado' %}
+                    <span class="badge bg-secondary">Cancelado</span>
+                    {% elif p.estado == 'pagado' %}
+                    <span class="badge bg-success">Pagado</span>
+                    {% elif p.estado == 'pendiente' %}
+                    <span class="badge bg-warning text-dark">Pendiente</span>
+                    {% else %}
+                    <span class="badge bg-light text-dark">{{ p.estado }}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if p.estado == 'pendiente' %}
+                    <form method="post"
+                        action="{{ url_for('pago_mantenimiento.admin_declarar_moroso', id_pago=p.id_pago) }}"
+                        style="display:inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-sm btn-warning">Declarar moroso</button>
+                    </form>
+                    {% endif %}
+                    {% if p.estado == 'verificando' %}
+                    <form method="post"
+                        action="{{ url_for('pago_mantenimiento.admin_confirmar_pago', id_pago=p.id_pago) }}"
+                        style="display:inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-sm btn-success">Confirmar pago</button>
+                    </form>
+                    {% endif %}
+                    {% if p.estado == 'pendiente' or p.estado == 'moroso' %}
+                    <form method="post"
+                        action="{{ url_for('pago_mantenimiento.admin_cancelar_pago', id_pago=p.id_pago) }}"
+                        style="display:inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-sm btn-danger">Cancelar</button>
+                    </form>
+                    {% endif %}
+                    {% if p.estado == 'pagado' %}
+                    <a class="btn btn-sm btn-outline-secondary"
+                        href="{{ url_for('pago_mantenimiento.download_recibo', id_pago=p.id_pago) }}">Descargar
+                        recibo</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+    {% elif mode == 'resident' %}
+    <h5>Mis pagos</h5>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Periodo</th>
+                <th>Monto</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in pagos %}
+            <tr>
+                <td>{{ p.id_pago }}</td>
+                <td>{{ p.fecha_inicial }} — {{ p.fecha_final }}</td>
+                <td>{{ p.monto_mantenimiento }}</td>
+                <td>
+                    {% if p.estado == 'moroso' %}
+                    <span class="badge bg-danger">Moroso</span>
+                    {% elif p.estado == 'cancelado' %}
+                    <span class="badge bg-secondary">Cancelado</span>
+                    {% elif p.estado == 'pagado' %}
+                    <span class="badge bg-success">Pagado</span>
+                    {% elif p.estado == 'pendiente' %}
+                    <span class="badge bg-warning text-dark">Pendiente</span>
+                    {% else %}
+                    <span class="badge bg-light text-dark">{{ p.estado }}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if p.estado == 'pendiente' %}
+                    <!-- <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modalPago"
+                        data-pago="{{ p.id_pago }}">Realizar pago</button> -->
+
+                    {% set monto_pago = (p.monto_mantenimiento if p.monto_mantenimiento is not none else 0) %}
+                    <button class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalPago"
+                        data-pago="{{ p.id_pago }}"
+                        data-monto="{{ '%.2f' % monto_pago }}">
+                        Realizar pago
+                    </button>
+
+                    {% endif %}
+                    {% if p.estado == 'pagado' %}
+                    <a class="btn btn-sm btn-outline-secondary"
+                        href="{{ url_for('pago_mantenimiento.download_recibo', id_pago=p.id_pago) }}">Descargar
+                        recibo</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</div>
+
+
+{# Modales incluidos #}
+{% include 'pago_mantenimiento_modal_form.html' %}
+<!-- Modal para cobro masivo -->
+<div class="modal fade" id="modalCobroMasivo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="{{ url_for('pago_mantenimiento.admin_cobrar_masivo') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">Cobro masivo de mantenimiento</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label">Fecha inicial</label>
+                        <input type="date" name="fecha_inicial" class="form-control" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Fecha final</label>
+                        <input type="date" name="fecha_final" class="form-control" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Descripción (opcional)</label>
+                        <textarea name="descripcion" class="form-control" rows="2"></textarea>
+                    </div>
+                    <!-- Campo opcional: se llenará con los departamentos seleccionados (CSV) por JS si el backend lo prefiere -->
+                    <input type="hidden" name="selected_departamentos" id="selected_departamentos_input" value="">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary">Cobrar seleccionados</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const modal = document.getElementById('modalCobroMasivo');
+    const selectedInput = document.getElementById('selected_departamentos_input');
+    if (!modal) return;
+    modal.addEventListener('show.bs.modal', () => {
+        // leer checkboxes actuales y poner CSV en el input oculto
+        const chks = Array.from(document.querySelectorAll('input[name="departamento"]'));
+        const ids = chks.filter(c=>c.checked).map(c=>c.value);
+        selectedInput.value = ids.join(',');
+    });
+});
+</script>
+{% endblock %}

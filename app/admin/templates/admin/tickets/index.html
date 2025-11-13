@@ -1,0 +1,688 @@
+<!-- /edificio-login/app/admin/templates/admin/tickets/index.html  -->
+{% extends "base.html" %}
+{% block title %}Incidencias{% endblock %}
+{% block content %}
+<style>
+  /* Colores súper suaves por estado */
+  .rowstate-abierto      { background-color:#e8f4ff !important; } /* celeste muy claro */
+  .rowstate-en_proceso   { background-color:#fff6d9 !important; } /* amarillo suave */
+  .rowstate-resuelto     { background-color:#eafaf1 !important; } /* verde suave */
+  .rowstate-cerrado      { background-color:#f3f4f6 !important; } /* gris muy claro */
+
+  /* Prioridades */
+  .badge-prio-critica { background:#dc3545; }
+  .badge-prio-alta    { background:#ff7a00; }
+  .badge-prio-media   { background:#ffd500; color:#212529;}
+  .badge-prio-baja    { background:#198754; }
+</style>
+
+  <div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h5 mb-0">Incidencias</h1>
+  {# Si el usuario es técnico, volver al panel técnico; si no, al dashboard admin #}
+  {% if current_user.has_role('Tecnico') %}
+    <a href="{{ url_for('admin.tecnico_dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+  {% else %}
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+  {% endif %}
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <form id="filtrosTickets" class="row g-2">
+      <div class="col-12 col-md-3">
+        <label class="form-label">Estado</label>
+        <select id="fEstado" class="form-select">
+          <option value="">(Todos)</option>
+          {% for e in ['abierto','en_proceso','resuelto','cerrado'] %}
+            <option value="{{ e }}">{{ e|replace('_',' ')|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-12 col-md-3">
+        <label class="form-label">Prioridad</label>
+        <select id="fPrioridad" class="form-select">
+          <option value="">(Todas)</option>
+          {% for p in ['baja','media','alta','critica'] %}
+            <option value="{{ p }}">{{ p|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-12 col-md-3">
+        <label class="form-label">Asignación</label>
+        <select id="fAsignado" class="form-select">
+          <option value="">(Todos)</option>
+          <option value="sin">(Sin asignar)</option>
+          {% for tec in tecnicos %}
+            <option value="{{ tec.id_tecnico }}">
+              {{ tec.usuario.username if tec.usuario else ('Técnico #' ~ tec.id_tecnico) }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Usuario con buscador local -->
+      <div class="col-12 col-md-3">
+        <label class="form-label">Usuario</label>
+        <input id="buscarUsuario" type="text" class="form-control" placeholder="Buscar usuario…" autocomplete="off">
+        <select id="usuarioSelect" class="form-select mt-1">
+          <option value="">(Todos)</option>
+          {% for u in usuarios %}
+            <option value="{{ u.id_usuario }}">{{ u.username }} — {{ u.correo }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-12 d-flex align-items-end justify-content-between">
+        <small id="countLabel" class="text-body-secondary">Resultados: —</small>
+        <button type="button" id="btnLimpiar" class="btn btn-outline-secondary btn-sm">Limpiar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle" id="ticketsTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Título</th>
+            <th>Ubicacion</th>
+            <th>Prioridad</th>
+            <th>Estado</th>
+            <th>Creado</th>
+            <th>Creado por</th>  <!-- NUEVO -->
+            <th>Fecha de creación</th>
+            <th>Asignado a</th>
+              <th>Costo</th>
+              <th>Fotos</th>
+            <th class="text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in tickets %}
+          {% set estado_key = (t.estado or '')|lower|replace(' ', '_') %}
+          {% set rowcls = {
+            'abierto':'rowstate-abierto',
+            'en_proceso':'rowstate-en_proceso',
+            'resuelto':'rowstate-resuelto',
+
+            'cerrado':'rowstate-cerrado'
+          } %}
+
+          {% set prioridad_key = (t.prioridad or '')|lower %}
+          {% set asignado_key = (t.tecnico_asignado.id_tecnico if t.tecnico_asignado else 'sin') %}
+          {% set usuario_id = (t.residente.id_usuario if t.residente else '') %}
+
+          <tr class="{{ rowcls }}"
+              data-estado="{{ estado_key }}"
+              data-prioridad="{{ prioridad_key }}"
+              data-asignado="{{ asignado_key }}"
+              data-usuario-id="{{ usuario_id }}">
+            <td>{{ t.id_ticket }}</td>
+            <td class="text-wrap">{{ t.titulo }}</td>
+            <td>{{ t.activo.nombre if t.activo else '-' }}</td>
+
+            <td>
+              {% set pcls = {
+                'critica':'badge-prio-critica',
+                'alta':'badge-prio-alta',
+                'media':'badge-prio-media',
+                'baja':'badge-prio-baja'
+              }.get(prioridad_key, 'badge bg-secondary') %}
+              <span class="badge {{ pcls }}">{{ t.prioridad }}</span>
+            </td>
+
+            <td>
+              {% set stmap = {'abierto':'primary','en_proceso':'warning','resuelto':'success','cerrado':'secondary'} %}
+              <a href="javascript:void(0)" class="state-badge" data-ticket-id="{{ t.id_ticket }}">
+                <span class="badge text-bg-{{ stmap.get(estado_key, 'light') }}">
+                  {{ (t.estado or '')|replace('_',' ')|title }}
+                </span>
+              </a>
+            </td>
+
+            <td>{{ t.creado_en }}</td>
+
+            <td>
+              {% if t.residente and t.residente.usuario %}
+                {{ t.residente.usuario.username }}
+              {% else %}
+                <span class="text-body-secondary">—</span>
+              {% endif %}
+            </td>
+
+
+            <td>{{ t.creado_en }}</td>
+
+            <td>
+              {% if t.tecnico_asignado %}
+                {{ t.tecnico_asignado.usuario.username if t.tecnico_asignado.usuario else ('Técnico #' ~ t.tecnico_asignado.id_tecnico) }}
+              {% else %}
+                <span class="text-body-secondary">—</span>
+              {% endif %}
+            </td>
+
+                <td>
+                  {% if t.costo is not none %}
+                    <strong>{{ '%.2f' % t.costo }}</strong>
+                  {% else %}
+                    <span class="text-body-secondary small">—</span>
+                  {% endif %}
+                </td>
+
+
+              <td>
+                {% set fotos = t.fotos_list %}
+                {% if fotos and fotos|length %}
+                  <div class="d-flex flex-wrap gap-1">
+                    {% for f in fotos %}
+                      {% set p = (f|replace('\\','/'))|replace('static/','') %}
+                      <a href="{{ url_for('static', filename=p) }}" target="_blank" rel="noopener">
+                        <img src="{{ url_for('static', filename=p) }}"
+                             class="rounded border img-thumbnail"
+                             style="max-width:60px;max-height:60px;object-fit:cover"
+                             loading="lazy" decoding="async"
+                             alt="Foto ticket {{ t.id_ticket }}">
+                      </a>
+                    {% endfor %}
+                  </div>
+                {% else %}
+                  <span class="text-body-secondary small">Sin fotos</span>
+                {% endif %}
+              </td>
+
+              <td class="text-end">
+                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                        data-bs-target="#editTicket{{ t.id_ticket }}">Editar</button>
+                <a class="btn btn-sm btn-outline-secondary ms-1" href="/admin/tickets/{{ t.id_ticket }}/history/view" target="_blank" rel="noopener">Historial</a>
+              </td>
+          </tr>
+
+          <!-- Modal editar -->
+          <div class="modal fade" id="editTicket{{ t.id_ticket }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+              <div class="modal-content shadow">
+                <div class="modal-header">
+                  <h5 class="modal-title">Editar ticket #{{ t.id_ticket }}</h5>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                {% if current_user.has_role('Administrador') %}
+                <form method="post" action="{{ url_for('admin.tickets_update', ticket_id=t.id_ticket) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                  <div class="modal-body">
+                    <!-- Prioridad (editable por Admin) -->
+                    <div class="mb-2">
+                      <label class="form-label">Prioridad</label>
+                      <select name="prioridad" class="form-select" required>
+                        {% for p in ['baja','media','alta','critica'] %}
+                          <option value="{{ p }}" {% if (t.prioridad or '')|lower==p %}selected{% endif %}>{{ p|title }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+
+                    <!-- Estado (editable por Admin) -->
+                    <div class="mb-2">
+                      <label class="form-label">Estado</label>
+                      <select name="estado" class="form-select" required>
+                        {% for e in ['abierto','en_proceso','resuelto','cerrado'] %}
+                          <option value="{{ e }}" {% if (t.estado or '')|lower==e %}selected{% endif %}>{{ e|replace('_',' ')|title }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+
+                    <!-- 1) Elige Rol (filtro) -->
+                    <div class="mb-2">
+                      <label class="form-label">Rol (filtro)</label>
+                      <select
+                        class="form-select tech-role-filter"
+                        data-target="#selTec{{ t.id_ticket }}"
+                        data-container="#grpTec{{ t.id_ticket }}"
+                      >
+                        <option value="">(Selecciona un rol)</option>
+                        {% for r in roles %}
+                          <option value="{{ r.id_rol }}">{{ r.nombre }}</option>
+                        {% endfor %}
+                      </select>
+                      <div class="form-text">Primero elige el rol; luego se mostrará la lista de usuarios que lo tienen.</div>
+                    </div>
+
+                    <!-- 2) Elige Usuario (técnico) — inicialmente oculto -->
+                    <div class="mb-2 d-none" id="grpTec{{ t.id_ticket }}">
+                      <label class="form-label">Asignar usuario (opcional)</label>
+                      <select name="asignado_a" class="form-select tech-select" id="selTec{{ t.id_ticket }}">
+                        <option value="">(Sin asignar)</option>
+                        {% for u in assignable_users %}
+                          {% set role_ids = [] %}
+                          {% if u.roles %}
+                            {% for rr in u.roles %}
+                              {% if rr.id_rol %}{% set _ = role_ids.append(rr.id_rol) %}{% endif %}
+                            {% endfor %}
+                          {% endif %}
+                          {% set existing_tec_id = user_to_tec.get(u.id_usuario) if user_to_tec else None %}
+                          <option
+                            value="{% if existing_tec_id %}{{ existing_tec_id }}{% else %}user:{{ u.id_usuario }}{% endif %}"
+                            data-role-ids="{{ role_ids | join('|') }}"
+                            {% if t.tecnico_asignado and existing_tec_id and t.tecnico_asignado.id_tecnico==existing_tec_id %}selected{% endif %}
+                          >
+                            {{ u.username }} {% if role_ids|length %}({{ u.roles | map(attribute='nombre') | join(', ') }}){% endif %}
+                          </option>
+                        {% endfor %}
+                      </select>
+                      <div class="form-text">Solo se muestran usuarios que tienen el rol seleccionado.</div>
+                    </div>
+
+                    <!-- Programación: fecha y hora de atención -->
+                    <div class="row g-2">
+                      <div class="col-6">
+                        <label class="form-label">Fecha de atención (opcional)</label>
+                        <input type="date" name="scheduled_fecha" class="form-control" value="{% if t.scheduled_fecha %}{{ t.scheduled_fecha.isoformat() }}{% endif %}">
+                      </div>
+                      <div class="col-6">
+                        <label class="form-label">Hora (opcional)</label>
+                        <input type="time" name="scheduled_hora" class="form-control" value="{% if t.scheduled_hora %}{{ t.scheduled_hora.strftime('%H:%M') }}{% endif %}">
+                      </div>
+                    </div>
+
+                    <!-- Costo (solo mostrar: el costo lo registra el técnico vía su formulario) -->
+                    <div class="mb-2">
+                      <label class="form-label">Costo (USD)</label>
+                      {% if t.costo is not none %}
+                        <input type="text" class="form-control" value="{{ '%.2f' % t.costo }}" readonly>
+                        <div class="form-text">Costo registrado: solo el técnico puede introducir o registrar este valor.</div>
+                      {% else %}
+                        <input type="text" class="form-control" value="Sin registrar" readonly>
+                        <div class="form-text">Sin costo registrado aún. Solo el técnico asignado puede registrar el costo.</div>
+                      {% endif %}
+                    </div>
+
+                      <!-- Fotos adjuntas -->
+                      <div class="mb-2">
+                        <label class="form-label">Fotos adjuntas</label>
+                        {% set fotos = t.fotos_list %}
+                        {% if fotos and fotos|length %}
+                          <div class="d-flex flex-wrap gap-2">
+                            {% for f in fotos %}
+                              {% set p = (f|replace('\\','/'))|replace('static/','') %}
+                              <a href="{{ url_for('static', filename=p) }}" target="_blank" rel="noopener">
+              <img src="{{ url_for('static', filename=p) }}"
+                class="rounded border img-thumbnail"
+                style="max-width:90px;max-height:90px;object-fit:cover"
+                loading="lazy" decoding="async"
+                alt="Foto ticket {{ t.id_ticket }}">
+                              </a>
+                            {% endfor %}
+                          </div>
+                        {% else %}
+                          <span class="text-body-secondary small">Sin fotos adjuntas</span>
+                        {% endif %}
+                      </div>
+                    
+                      <!-- Formulario para que el técnico registre el costo UNA SOLA VEZ (se muestra fuera del form principal) -->
+                    </div>
+
+                    <div class="modal-footer">
+                      <button class="btn btn-primary">Guardar cambios</button>
+                      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    </div>
+                  </form>
+
+                  {% else %}
+                    {# VISTA PARA TECNICO: mostrar campos no-editables y proveer formularios separados
+                       para cambiar estado y registrar costo. #}
+                    <div class="modal-body">
+                      <!-- Prioridad (solo lectura para técnico) -->
+                      <div class="mb-2">
+                        <label class="form-label">Prioridad</label>
+                        <input type="text" class="form-control" value="{{ t.prioridad or '-' }}" readonly>
+                      </div>
+
+                      <!-- Estado: formulario pequeño que permite al técnico cambiar solo el estado -->
+                      <div class="mb-2">
+                        <label class="form-label">Estado</label>
+                        <form method="post" action="{{ url_for('admin.tickets_change_state', ticket_id=t.id_ticket) }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <div class="input-group">
+                            <select name="estado" class="form-select" required>
+                              {% for e in ['abierto','en_proceso','resuelto','cerrado'] %}
+                                <option value="{{ e }}" {% if (t.estado or '')|lower==e %}selected{% endif %}>{{ e|replace('_',' ')|title }}</option>
+                              {% endfor %}
+                            </select>
+                            <button class="btn btn-primary" type="submit">Cambiar estado</button>
+                          </div>
+                        </form>
+                      </div>
+
+                      <!-- Asignación y programación: solo lectura para técnico -->
+                      <div class="mb-2">
+                        <label class="form-label">Asignado a</label>
+                        <input type="text" class="form-control" value="{% if t.tecnico_asignado %}{{ t.tecnico_asignado.usuario.username if t.tecnico_asignado.usuario else ('Técnico #' ~ t.tecnico_asignado.id_tecnico) }}{% else %}-{% endif %}" readonly>
+                      </div>
+
+                      <div class="row g-2">
+                        <div class="col-6">
+                          <label class="form-label">Fecha de atención (opcional)</label>
+                          <input type="text" class="form-control" value="{% if t.scheduled_fecha %}{{ t.scheduled_fecha.isoformat() }}{% else %}-{% endif %}" readonly>
+                        </div>
+                        <div class="col-6">
+                          <label class="form-label">Hora (opcional)</label>
+                          <input type="text" class="form-control" value="{% if t.scheduled_hora %}{{ t.scheduled_hora.strftime('%H:%M') }}{% else %}-{% endif %}" readonly>
+                        </div>
+                      </div>
+
+                      <!-- Costo (lectura) -->
+                      <div class="mb-2 mt-2">
+                        <label class="form-label">Costo (USD)</label>
+                        {% if t.costo is not none %}
+                          <input type="text" class="form-control" value="{{ '%.2f' % t.costo }}" readonly>
+                          <div class="form-text">Costo registrado; no puede modificarse.</div>
+                        {% else %}
+                          <input type="text" class="form-control" value="Sin registrar" readonly>
+                          <div class="form-text">Sin costo registrado aún.</div>
+                        {% endif %}
+                      </div>
+
+                      <!-- Formulario para que el técnico registre el costo UNA SOLA VEZ -->
+                      {% if current_user.has_role('Tecnico') %}
+                        {% set my_uid = None %}
+                        {% if current_user and current_user.get_id %}
+                          {% set my_uid = current_user.get_id() %}
+                        {% endif %}
+                        {% set my_tec_id = (user_to_tec.get(my_uid|int) if (my_uid is not none and user_to_tec) else None) %}
+                        {% if t.tecnico_asignado and my_tec_id and t.tecnico_asignado.id_tecnico == my_tec_id %}
+                          <div class="mb-2 border-top pt-2">
+                            <form method="post" action="{{ url_for('admin.tickets_set_cost', ticket_id=t.id_ticket) }}">
+                              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                              <label class="form-label">Registrar costo (USD)</label>
+                              {% if t.costo is not none %}
+                                <input type="text" class="form-control" value="{{ '%.2f' % t.costo }}" readonly>
+                                <div class="form-text">Costo ya registrado; no puede modificarse desde el panel de técnico.</div>
+                              {% else %}
+                                <div class="input-group">
+                                  <input type="number" step="0.01" min="0" name="costo" class="form-control" required placeholder="Ej: 120.50">
+                                  <button class="btn btn-primary" type="submit">Registrar costo</button>
+                                </div>
+                                <div class="form-text">Puedes registrar el costo UNA VEZ. Si necesitas corrección, solicita al administrador.</div>
+                              {% endif %}
+                            </form>
+                          </div>
+                        {% endif %}
+                      {% endif %}
+                    </div>
+
+                    <div class="modal-footer">
+                      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                    </div>
+                  {% endif %}
+                  </div>
+              </div>
+            </div>
+          </div>
+
+          {% else %}
+          <tr class="no-data"><td colspan="8" class="text-body-secondary">No hay tickets.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const sEstado  = document.getElementById('fEstado');
+  const sPrio    = document.getElementById('fPrioridad');
+  const sAsig    = document.getElementById('fAsignado');
+  const sUser    = document.getElementById('usuarioSelect');
+  const iUser    = document.getElementById('buscarUsuario');
+  const tbody    = document.querySelector('#ticketsTable tbody');
+  const rows     = Array.from(tbody.querySelectorAll('tr')).filter(r => !r.classList.contains('no-data'));
+  const lblCount = document.getElementById('countLabel');
+  const btnClear = document.getElementById('btnLimpiar');
+
+  // Normalizador
+  const normalize = s => (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  // Buscador local del select de usuarios
+  if (iUser && sUser) {
+    const options = Array.from(sUser.options); // incluye "(Todos)"
+    iUser.addEventListener('input', e => {
+      const q = normalize(e.target.value);
+      options.forEach((opt, idx) => {
+        if (idx === 0) { opt.hidden = false; return; } // "(Todos)"
+        const text = normalize(opt.textContent || '');
+        opt.hidden = q && !text.includes(q);
+      });
+    });
+  }
+
+  function applyFilters() {
+    const fEst  = sEstado.value;
+    const fPrio = sPrio.value;
+    const fAsig = sAsig.value; // '' | sin | id_tecnico
+    const fUser = sUser.value; // '' | id_usuario
+
+    let visible = 0;
+    rows.forEach(row => {
+      const vEst  = row.dataset.estado || '';
+      const vPrio = row.dataset.prioridad || '';
+      const vAsig = row.dataset.asignado || '';
+      const vUser = row.dataset.usuarioId || '';
+
+      const okEst  = !fEst  || vEst  === fEst;
+      const okPrio = !fPrio || vPrio === fPrio;
+      const okAsig = !fAsig || (fAsig === 'sin' ? vAsig === 'sin' : vAsig === fAsig);
+      const okUser = !fUser || vUser === fUser;
+
+      const show = okEst && okPrio && okAsig && okUser;
+      row.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+
+    lblCount.textContent = `Resultados: ${visible}`;
+  }
+
+  [sEstado, sPrio, sAsig, sUser].forEach(el => el.addEventListener('change', applyFilters));
+  btnClear.addEventListener('click', () => {
+    sEstado.value = '';
+    sPrio.value   = '';
+    sAsig.value   = '';
+    sUser.value   = '';
+    if (iUser) iUser.value = '';
+    if (sUser) Array.from(sUser.options).forEach(opt => opt.hidden = false);
+    applyFilters();
+  });
+
+  applyFilters();
+});
+</script>
+
+<script>
+/* Mostrar/ocultar "Asignar usuario" y filtrar por rol dentro del modal */
+document.addEventListener('change', (e) => {
+  if (!e.target.classList.contains('tech-role-filter')) return;
+
+  const roleId    = (e.target.value || '').trim();              // id_rol seleccionado o ''
+  const targetSel = e.target.getAttribute('data-target');
+  const container = e.target.getAttribute('data-container');
+  const sel       = document.querySelector(targetSel);
+  const box       = document.querySelector(container);
+  if (!sel || !box) return;
+
+  // Mostrar/ocultar bloque según haya rol seleccionado
+  if (roleId) {
+    box.classList.remove('d-none');
+  } else {
+    box.classList.add('d-none');
+    sel.value = ''; // reset selección si se quita el rol
+  }
+
+  // Filtrar opciones por roleId (sin reconstruir)
+  const opts = Array.from(sel.options);
+  opts.forEach((opt, idx) => {
+    if (idx === 0) { opt.hidden = false; return; } // "(Sin asignar)"
+    const data = (opt.getAttribute('data-role-ids') || ''); // ej: "1|3|7"
+    const list = data ? data.split('|') : [];
+    opt.hidden = (roleId && !list.includes(roleId));
+  });
+
+  // Si la opción seleccionada quedó oculta, resetea
+  const current = sel.selectedOptions[0];
+  if (current && current.hidden) sel.value = '';
+});
+
+// Al abrir modal, dejar oculto el bloque y rol vacío (visible solo cuando elijan rol)
+document.addEventListener('shown.bs.modal', (e) => {
+  const filter = e.target.querySelector('.tech-role-filter');
+  if (!filter) return;
+
+  const targetSel = filter.getAttribute('data-target');
+  const container = filter.getAttribute('data-container');
+  const sel       = e.target.querySelector(targetSel);
+  const box       = e.target.querySelector(container);
+  if (!sel || !box) return;
+
+  // Estado inicial: oculto y sin filtro
+  filter.value = '';
+  box.classList.add('d-none');
+
+  // Mostrar todas las opciones
+  const evt = new Event('change', { bubbles: true });
+  filter.dispatchEvent(evt);
+});
+</script>
+
+{% endblock %}
+
+<!-- Modal global para historial de estados -->
+<div class="modal fade" id="ticketHistoryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content shadow">
+      <div class="modal-header">
+        <h5 class="modal-title">Historial de cambios de estado</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div id="ticketHistoryContent">Cargando…</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Expose a global function to fetch and show ticket history. This allows inline onclick
+// handlers to call it directly and avoids relying only on delegated listeners.
+async function __fetchAndShowTicketHistory(id) {
+  if (!id) return;
+  const modalEl = document.getElementById('ticketHistoryModal');
+  const content = document.getElementById('ticketHistoryContent');
+  let modal = null;
+  try {
+    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+      modal = new bootstrap.Modal(modalEl);
+    }
+  } catch (e) {
+    modal = null;
+  }
+
+  if (content) content.innerHTML = 'Cargando…';
+
+  // show modal (bootstrap if available, otherwise basic fallback)
+  if (modal) {
+    modal.show();
+  } else if (modalEl) {
+    modalEl.classList.add('show');
+    modalEl.style.display = 'block';
+    document.body.classList.add('modal-open');
+    if (!document.querySelector('.modal-backdrop')) {
+      const back = document.createElement('div');
+      back.className = 'modal-backdrop fade show';
+      document.body.appendChild(back);
+    }
+  }
+
+  const candidates = [
+    `/admin/tickets/${id}/history`,
+    `/tickets/${id}/history`,
+    `/admin/history/tickets/${id}`,
+    `/history/tickets/${id}`
+  ];
+  let j = null;
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data && data.ok) { j = data; break; }
+    } catch (e) {
+      continue;
+    }
+  }
+  if (!j) {
+    if (content) content.innerHTML = '<div class="text-danger">Historial no disponible.</div>';
+    return;
+  }
+  const items = j.history || [];
+  if (!items.length) {
+    if (content) content.innerHTML = '<div class="text-body-secondary">Sin cambios registrados.</div>';
+    return;
+  }
+  const rows = items.map(it => {
+    const when = it.ts || '';
+    const by = it.by_username ? `${it.by_username} (id:${it.by_id})` : (it.by_id ? `id:${it.by_id}` : 'Sistema');
+    return `<div class="mb-2"><b>${it.old || '—'}</b> → <b>${it.new || '—'}</b><div class="text-body-secondary small">por ${by} · ${when}</div></div>`;
+  }).join('');
+  if (content) content.innerHTML = rows;
+}
+
+// Inline onclick handler calls this. Keep tiny wrapper to prevent default event behavior.
+function __ticketBadgeClicked(ev, id) {
+  try {
+    if (ev && ev.preventDefault) ev.preventDefault();
+  } catch (e) {
+    // ignore
+  }
+  console.debug('__ticketBadgeClicked', id);
+  __fetchAndShowTicketHistory(id);
+}
+
+// Delegated handler: calls the same function so both inline and delegation work.
+document.addEventListener('click', (ev) => {
+  const a = ev.target && ev.target.closest ? ev.target.closest('.state-badge') : null;
+  if (!a) return;
+  ev.preventDefault();
+  const id = a.getAttribute('data-ticket-id');
+  if (!id) return;
+  console.debug('delegated handler invoking fetch for', id);
+  // open a dedicated HTML view in a new tab (more robust than modal/IndexedDB-dependent flows)
+  try {
+    const viewUrl = `/admin/tickets/${id}/history/view`;
+    window.open(viewUrl, '_blank', 'noopener');
+  } catch (e) {
+    // fallback to the JS fetch/show function
+    __fetchAndShowTicketHistory(id);
+  }
+});
+
+// Fallback: handle modal close buttons when bootstrap JS is not available
+document.addEventListener('click', (ev) => {
+  const closer = ev.target.closest && ev.target.closest('[data-bs-dismiss="modal"]');
+  if (!closer) return;
+  const modalEl = document.getElementById('ticketHistoryModal');
+  if (!modalEl) return;
+  // hide fallback
+  modalEl.classList.remove('show');
+  modalEl.style.display = 'none';
+  document.body.classList.remove('modal-open');
+  const back = document.querySelector('.modal-backdrop');
+  if (back) back.remove();
+});
+</script>

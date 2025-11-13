@@ -1,0 +1,45 @@
+<!-- /edificio-login/app/residen/templates/resident/_sidebar.html -->
+<aside class="resident-sidebar">
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+      <div class="h5 mb-1">Mi panel</div>
+      <div class="small text-body-secondary">Área Residente</div>
+    </div>
+    <div>
+      <button id="sidebarToggle" class="btn btn-sm btn-light" title="Colapsar menú">☰</button>
+    </div>
+  </div>
+  <div class="nav-section mt-3">Navegación</div>
+  <div class="nav flex-column">
+    {% set p = request.path %}
+    <a class="nav-link {% if p.startswith(url_for('resident.dashboard')) %}active{% endif %}" href="{{ url_for('resident.dashboard') }}">🏠 Dashboard</a>
+    {# Comunicaciones como grupo colapsable #}
+  {% set comm_active = (
+    p.startswith(url_for('resident.comunicados_index')) or
+    p.startswith(url_for('resident.comunicados_anuncios')) or
+    p.startswith(url_for('resident.buzon_index')) or
+    p.startswith(url_for('resident.votaciones_index')) or
+    p.startswith(url_for('chat.index'))
+  ) %}
+  <a class="nav-link d-flex justify-content-between {% if comm_active %}active{% endif %}" href="#comunicadosResidentSub" data-bs-toggle="collapse" role="button" aria-expanded="{{ 'true' if comm_active else 'false' }}">📣 Comunicaciones <span class="small">▾</span></a>
+    <div class="collapse {% if comm_active %}show{% endif %} ms-2" id="comunicadosResidentSub">
+      <nav class="nav flex-column">
+        <a class="nav-link {% if p.startswith(url_for('resident.comunicados_anuncios')) %}active{% endif %}" href="{{ url_for('resident.comunicados_anuncios') }}">📢 Anuncios</a>
+        <a class="nav-link {% if p.startswith(url_for('resident.buzon_index')) %}active{% endif %}" href="{{ url_for('resident.buzon_index') }}">📥 Buzón</a>
+        <a class="nav-link {% if p.startswith(url_for('resident.votaciones_index')) %}active{% endif %}" href="{{ url_for('resident.votaciones_index') }}">🗳️ Votaciones</a>
+        <a class="nav-link {% if p.startswith(url_for('chat.index')) %}active{% endif %}" href="{{ url_for('chat.index') }}">💬 Chat</a>
+
+      </nav>
+    </div>
+    <a class="nav-link {% if p.startswith(url_for('resident.tickets_index')) %}active{% endif %}" href="{{ url_for('resident.tickets_index') }}">🛠️ Tickets</a>
+    <a class="nav-link {% if p.startswith(url_for('resident.reservas_index')) %}active{% endif %}" href="{{ url_for('resident.reservas_index') }}">📆 Reservas</a>
+    <a class="nav-link {% if p.startswith(url_for('resident.consumo_index')) %}active{% endif %}" href="{{ url_for('resident.consumo_index') }}">💡 Consumo</a>
+    
+    <a class="nav-link {% if p.startswith(url_for('resident.gestion_financiera')) %}active{% endif %}" 
+      href="{{ url_for('resident.gestion_financiera') }}">
+      💰 Gestión financiera
+    </a>
+
+
+  </div>
+</aside>

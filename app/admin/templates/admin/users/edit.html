@@ -1,0 +1,135 @@
+<!-- /edificio-login/app/admin/templates/admin/users/edit.html  -->
+{% extends "base.html" %}
+{% block title %}Editar usuario{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h5 mb-0">Editar usuario</h1>
+  <a href="{{ url_for('admin.users_index') }}" class="btn btn-outline-secondary btn-sm">Volver a usuarios</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <form method="post" class="needs-validation" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="row g-2">
+            <div class="col-12 col-md-6">
+              <label class="form-label">Usuario</label>
+              <input name="username" class="form-control" required maxlength="50"
+                     value="{{ user.username }}">
+              <div class="invalid-feedback">Requerido.</div>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label">Correo</label>
+              <input type="email" name="correo" class="form-control" required maxlength="120"
+                     value="{{ user.correo }}">
+              <div class="invalid-feedback">Correo válido requerido.</div>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label">Estado</label>
+              {% set estados = ['activo','inactivo','bloqueado'] %}
+              <select name="estado" class="form-select" required>
+                {% for e in estados %}
+                  <option value="{{ e }}" {% if (user.estado or 'activo')|lower == e %}selected{% endif %}>
+                    {{ e|title }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label">Rol</label>
+              <select name="rol_id" class="form-select" required>
+                <option value="" disabled>Selecciona rol…</option>
+                {% for r in roles %}
+                  <option value="{{ r.id_rol }}"
+                    {% if user.roles and user.roles[0].id_rol == r.id_rol %}selected{% endif %}>
+                    {{ r.nombre }}
+                  </option>
+                {% endfor %}
+              </select>
+              <div class="form-text">El sistema asume un rol principal por usuario.</div>
+              <div class="invalid-feedback">Selecciona un rol.</div>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label">Tipo de cuenta (opcional)</label>
+              <select name="tipo_cuenta" class="form-select">
+                <option value="" {% if not user.tipo_cuenta %}selected{% endif %}>— Seleccionar —</option>
+                <option value="corriente" {% if user.tipo_cuenta == 'corriente' %}selected{% endif %}>Cuenta corriente</option>
+                <option value="caja_ahorros" {% if user.tipo_cuenta == 'caja_ahorros' %}selected{% endif %}>Caja de ahorros</option>
+              </select>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label">Número de cuenta (opcional)</label>
+              <input name="numero_cuenta" class="form-control" value="{{ user.numero_cuenta or '' }}">
+            </div>
+            
+            {# Si el rol es Residente, permitir seleccionar departamento #}
+            <div class="col-12 col-md-6 d-none" id="depGroupEdit">
+              <label class="form-label">Departamento</label>
+              <select name="id_departamento" id="id_departamento_select_edit" class="form-select">
+                <option value="" selected disabled>Selecciona departamento…</option>
+                {% for d in departamentos %}
+                  <option value="{{ d.id_departamento }}"
+                    {% if user.residente and user.residente.id_departamento == d.id_departamento %}selected{% endif %}>
+                    {{ d.id_departamento }} — {{ d.numero }}{% if d.edificio %} ({{ d.edificio.nombre }}){% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Selecciona el departamento si este usuario es residente.</div>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2 mt-3">
+            <button class="btn btn-primary">Guardar cambios</button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('admin.users_index') }}">Cancelar</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">Información</h5>
+        <ul class="small text-body-secondary mb-0">
+          <li>No se permite quitar el rol <b>Administrador</b> si es el único admin existente.</li>
+          <li>Usuario y correo deben ser únicos.</li>
+          <li>Si necesitas cambiar contraseña, lo agregamos como acción separada.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(() => {
+  'use strict';
+  const forms = document.querySelectorAll('.needs-validation');
+  Array.from(forms).forEach(f => {
+    f.addEventListener('submit', e => {
+      if (!f.checkValidity()) { e.preventDefault(); e.stopPropagation(); }
+      f.classList.add('was-validated');
+    }, false);
+  });
+})();
+</script>
+<script>
+// Mostrar/ocultar select de departamento cuando se elige el rol Residente
+const rolSelectEdit = document.querySelector('select[name="rol_id"]');
+const depGroupEdit = document.getElementById('depGroupEdit');
+function toggleResEdit(){
+  const text = (rolSelectEdit.options[rolSelectEdit.selectedIndex] || {}).text || '';
+  const isRes = text.toLowerCase() === 'residente';
+  if(depGroupEdit) depGroupEdit.classList.toggle('d-none', !isRes);
+}
+if(rolSelectEdit){ rolSelectEdit.addEventListener('change', toggleResEdit); document.addEventListener('DOMContentLoaded', toggleResEdit); }
+</script>
+{% endblock %}

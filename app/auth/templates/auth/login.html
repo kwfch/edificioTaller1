@@ -1,0 +1,205 @@
+<!-- /edificio-login/app/auth/templates/auth/login.html -->
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-6 col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3 text-center">Iniciar sesión</h1>
+
+        <form method="post" action="{{ url_for('auth.login') }}" class="needs-validation" novalidate>
+          <!-- CSRF -->
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="mb-3">
+            <label class="form-label">Usuario o correo</label>
+            <input type="text" name="user_or_email" class="form-control" required>
+            <div class="invalid-feedback">Ingresa tu usuario o correo.</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Contraseña</label>
+            <input type="password" name="password" class="form-control" required>
+            <div class="invalid-feedback">Ingresa tu contraseña.</div>
+          </div>
+
+          <!-- Widget reCAPTCHA v2 (mostrar si tenemos site_key) -->
+          {% if site_key %}
+          <div class="mb-3">
+            <div class="g-recaptcha" data-sitekey="{{ site_key }}"></div>
+          </div>
+          {% endif %}
+
+          <div class="d-grid">
+            <button type="submit" class="btn btn-primary">Entrar</button>
+          </div>
+
+          <!-- Botón: Login con Passkey -->
+          <div class="mt-3">
+            <button id="btnPasskey" type="button" class="btn btn-outline-primary w-100">
+              Entrar con passkey (huella/rostro)
+            </button>
+            <div id="pkMsg" class="small mt-2"></div>
+          </div>
+
+          <div class="text-center mt-3">
+            <a href="{{ url_for('auth.forgot') }}">Olvidé mi contraseña</a>
+          </div>
+        </form>
+
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+  {{ super() }}
+
+  {% if site_key %}
+  <!-- reCAPTCHA v2 -->
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+  {% endif %}
+
+  <!-- Validación Bootstrap (opcional) -->
+  <script>
+    (() => {
+      'use strict';
+      const forms = document.querySelectorAll('.needs-validation');
+      Array.from(forms).forEach(form => {
+        form.addEventListener('submit', event => {
+          if (!form.checkValidity()) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+          form.classList.add('was-validated');
+        }, false);
+      });
+    })();
+  </script>
+
+  <!-- Passkey login -->
+  <script>
+  (() => {
+    // ===== Utilidades base64url / ArrayBuffer =====
+    function base64urlToBuffer(b64url) {
+      const pad = "=".repeat((4 - (b64url.length % 4)) % 4);
+      const b64 = (b64url.replace(/-/g, "+").replace(/_/g, "/")) + pad;
+      const str = atob(b64);
+      const buffer = new ArrayBuffer(str.length);
+      const view = new Uint8Array(buffer);
+      for (let i = 0; i < str.length; i++) view[i] = str.charCodeAt(i);
+      return buffer;
+    }
+
+    function bufferToBase64url(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let str = "";
+      for (let i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i]);
+      return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    // ===== fetch que lee el cuerpo UNA sola vez =====
+    async function fetchOnce(url, options) {
+      const resp = await fetch(url, options);
+      const text = await resp.text(); // leer solo una vez
+      const ct = resp.headers.get("content-type") || "";
+      let data = text;
+      if (ct.includes("application/json")) {
+        try { data = JSON.parse(text); } catch {}
+      }
+      if (!resp.ok) {
+        const msg = typeof data === "string" ? data : JSON.stringify(data);
+        throw new Error(`HTTP ${resp.status}: ${msg}`);
+      }
+      return data;
+    }
+
+    // ===== Endpoints (Jinja) =====
+    const URLS = {
+      loginOptions: "{{ url_for('auth.webauthn_login_options') }}",
+      loginVerify : "{{ url_for('auth.webauthn_login_verify') }}",
+    };
+
+    // Si usas protección CSRF en esos endpoints:
+    const CSRF = "{{ csrf_token() }}";
+
+    // ===== Flow de login con passkey =====
+    const pkBtn  = document.getElementById('btnPasskey');
+    const pkMsg  = document.getElementById('pkMsg');
+    const userField = document.querySelector('input[name="user_or_email"]');
+
+    async function passkeyLogin() {
+      pkMsg.textContent = "Solicitando opciones...";
+      try {
+        const payload = { user_or_email: (userField?.value || "").trim() };
+
+        const optionsRaw = await fetchOnce(URLS.loginOptions, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": CSRF, // quita si eximes CSRF
+          },
+          body: JSON.stringify(payload),
+        });
+
+        const options = (typeof optionsRaw === "string") ? JSON.parse(optionsRaw) : optionsRaw;
+        const pubKey = options.publicKey || options;
+
+        // Normalizar binarios
+        pubKey.challenge = base64urlToBuffer(pubKey.challenge);
+        if (Array.isArray(pubKey.allowCredentials)) {
+          pubKey.allowCredentials = pubKey.allowCredentials.map(cred => ({
+            ...cred,
+            id: base64urlToBuffer(cred.id),
+          }));
+        }
+
+        pkMsg.textContent = "Abriendo prompt del sistema...";
+        const assertion = await navigator.credentials.get({ publicKey: pubKey });
+
+        const authData = {
+          id: assertion.id,
+          rawId: bufferToBase64url(assertion.rawId),
+          type: assertion.type,
+          response: {
+            clientDataJSON: bufferToBase64url(assertion.response.clientDataJSON),
+            authenticatorData: bufferToBase64url(assertion.response.authenticatorData),
+            signature: bufferToBase64url(assertion.response.signature),
+            userHandle: assertion.response.userHandle ? bufferToBase64url(assertion.response.userHandle) : null,
+          },
+          clientExtensionResults: assertion.getClientExtensionResults?.() || {},
+          authenticatorAttachment: assertion.authenticatorAttachment || null,
+        };
+
+        pkMsg.textContent = "Verificando...";
+        const verifyRes = await fetchOnce(URLS.loginVerify, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": CSRF, // quita si eximes CSRF
+          },
+          body: JSON.stringify(authData),
+        });
+
+        const verifyObj = (typeof verifyRes === "string") ? JSON.parse(verifyRes) : verifyRes;
+        if (verifyObj.ok) {
+          pkMsg.innerHTML = '<span class="text-success">Autenticado ✓</span>';
+          const dest = verifyObj.redirect || "{{ url_for('resident.dashboard') }}";
+          window.location.href = dest;
+        } else {
+          throw new Error(verifyObj.error || "Fallo al verificar");
+        }
+      } catch (err) {
+        console.error(err);
+        pkMsg.innerHTML = '<span class="text-danger">No se pudo usar la passkey: '
+          + (err.message || err) + '</span>';
+      }
+    }
+
+    pkBtn?.addEventListener('click', passkeyLogin);
+  })();
+  </script>
+{% endblock %}

@@ -1,0 +1,79 @@
+<!-- /edificio-login/app/residen/templates/resident/control/form.html -->
+{% extends "base.html" %}
+{% block title %}{{ 'Check-in' if tipo=='check_in' else 'Check-out' }}{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h5 mb-0">{{ 'Check-in' if tipo=='check_in' else 'Check-out' }} — Reserva #{{ reserva.id_reserva }}</h1>
+  <a href="{{ url_for('resident.reservas_index') }}" class="btn btn-outline-secondary btn-sm">Volver</a>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <dl class="row small mb-3">
+      <dt class="col-sm-3">Área</dt>
+      <dd class="col-sm-9">{{ reserva.area.nombre if reserva.area else '-' }}</dd>
+      <dt class="col-sm-3">Fecha</dt>
+      <dd class="col-sm-9">{{ reserva.fecha }}</dd>
+      <dt class="col-sm-3">Horario</dt>
+      <dd class="col-sm-9">{{ reserva.hora_inicio.strftime('%H:%M') }} – {{ reserva.hora_fin.strftime('%H:%M') }}</dd>
+    </dl>
+
+    <form method="post"
+          action="{{ url_for('resident.reservas_checkin', reserva_id=reserva.id_reserva) if tipo=='check_in'
+                     else url_for('resident.reservas_checkout', reserva_id=reserva.id_reserva) }}"
+          enctype="multipart/form-data"
+          class="needs-validation" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <h6 class="mb-2">Checklist</h6>
+        <div class="mb-3">
+        {# Soporta lista directa o dict con {"items": [...]} #}
+        {% set items = [] %}
+        {% if checklist %}
+            {% if checklist.get is defined %}
+            {% set items = checklist.get('items', []) %}
+            {% else %}
+            {% set items = checklist %}
+            {% endif %}
+        {% endif %}
+
+        {% if not items %}
+            <p class="text-body-secondary small">No hay ítems predeterminados para esta área.</p>
+        {% endif %}
+
+        {% for label in items %}
+            <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="ok_{{ loop.index0 }}" name="ok_{{ loop.index0 }}">
+            <label class="form-check-label" for="ok_{{ loop.index0 }}">{{ label }}</label>
+            <input type="hidden" name="item_label" value="{{ label }}">
+            </div>
+        {% endfor %}
+        </div>
+
+
+      <div class="mb-3">
+        <label class="form-label">Comentarios</label>
+        <textarea class="form-control" name="comentarios" rows="3" placeholder="Observaciones..."></textarea>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Fotos (máx. 4)</label>
+        <input class="form-control" type="file" name="fotos" accept="image/*" multiple>
+        <div class="form-text">Sube evidencias del estado del área.</div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Firma / Nombre</label>
+        <input class="form-control" name="firma_nombre" placeholder="Tu nombre completo">
+      </div>
+
+      <div class="d-flex gap-2">
+        <button class="btn btn-primary">Guardar {{ 'check-in' if tipo=='check_in' else 'check-out' }}</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('resident.reservas_index') }}">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}

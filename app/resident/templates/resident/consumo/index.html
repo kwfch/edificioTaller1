@@ -1,0 +1,600 @@
+<!-- /edificio-login/app/residen/templates/resident/consumo/index.html -->
+{% extends "base.html" %}
+{% block title %}Consumo - Resident{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <div class="d-flex gap-2 align-items-center">
+    <h1 class="h5 mb-0">Gestión de recursos y consumo</h1>
+    <div class="d-flex align-items-center gap-2">
+      <input id="manualValue" type="number" step="0.001" class="form-control form-control-sm" style="width:120px;" placeholder="Valor">
+      <select id="manualTipo" class="form-select form-select-sm w-auto">
+        <option value="luz">Luz</option>
+        <option value="agua">Agua</option>
+        <option value="gas">Gas</option>
+      </select>
+      <button id="manualSubmitBtn" class="btn btn-sm btn-primary">Registrar</button>
+    </div>
+    <!-- limits inputs moved into the left column (lecturas actuales) per user request -->
+    <button id="toggleGenBtn" class="btn btn-sm btn-outline-danger">Pausar generación</button>
+  </div>
+  <a href="{{ url_for('resident.dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <p class="mb-2">Departamento: <strong>#{{ departamento_id }}</strong></p>
+    <div class="row">
+      <div class="col-12 col-md-6">
+        <h6>Lecturas actuales</h6>
+        <div id="currentCards" class="d-flex gap-2 flex-wrap"></div>
+        <div class="d-flex align-items-center gap-2 mt-2">
+          <input id="limiteAgua" type="number" step="0.001" class="form-control form-control-sm" style="width:120px;" placeholder="Límite agua (m3)">
+          <input id="limiteLuz" type="number" step="0.001" class="form-control form-control-sm" style="width:120px;" placeholder="Límite luz (kWh)">
+          <input id="limiteGas" type="number" step="0.001" class="form-control form-control-sm" style="width:120px;" placeholder="Límite gas (m3)">
+          <button id="saveLimitsBtn" class="btn btn-sm btn-secondary">Guardar límites</button>
+        </div>
+        <div class="mt-2">
+          <button id="showCostBtn" class="btn btn-sm btn-primary" type="button">Calcular costo aproximado</button>
+        </div>
+      </div>
+
+      <div class="col-12 col-md-6">
+        <h6>Histórico</h6>
+        <div id="historyChart" style="min-height:120px;">Cargando...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Cost Estimation -->
+<div class="modal fade" id="costModal" tabindex="-1" aria-labelledby="costModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="costModalLabel">Estimación de costos mensuales</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted">Los precios unitarios se han calculado a partir de las facturas que indicaste. Puedes ajustarlos antes de calcular.</p>
+        <div class="row mb-3">
+          <div class="col-12 col-md-4">
+            <label class="form-label small">Precio luz (Bs / kWh)</label>
+            <input id="priceLuz" type="number" step="0.0001" class="form-control form-control-sm" />
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label small">Precio agua (Bs / m3)</label>
+            <input id="priceAgua" type="number" step="0.0001" class="form-control form-control-sm" />
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label small">Precio gas (Bs / m3)</label>
+            <input id="priceGas" type="number" step="0.0001" class="form-control form-control-sm" />
+          </div>
+        </div>
+
+        <div id="costResults">Cargando...</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+        <button id="savePricesBtn" type="button" class="btn btn-outline-primary">Guardar</button>
+        <button id="doCalcBtn" type="button" class="btn btn-primary">Calcular</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Gráfico a ancho completo debajo de las lecturas actuales/histórico -->
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+      <div class="d-flex gap-2 align-items-center">
+        <label class="mb-0 small">Ventana:</label>
+        <select id="seriesRange" class="form-select form-select-sm w-auto">
+          <option value="day">Día</option>
+          <option value="week">Semana</option>
+          <option value="month">Mes</option>
+          <option value="3months">Últimos 3 meses</option>
+          <option value="6months">Últimos 6 meses</option>
+          <option value="year">Año</option>
+        </select>
+        <label class="mb-0 small">Bucket:</label>
+        <select id="seriesBucket" class="form-select form-select-sm w-auto">
+          <option value="1mes">1 mes</option>
+          <option value="1m">1 minuto</option>
+          <option value="3m">3 minutos</option>
+          <option value="5m">5 minutos</option>
+          <option value="15m">15 minutos</option>
+          <option value="1h" selected>1 hora</option>
+          <option value="1d">1 día</option>
+          <option value="1w">1 semana</option>
+        </select>
+      </div>
+      <div class="small text-muted">Actualización automática</div>
+    </div>
+    <!-- Anomaly thresholds display -->
+    <div id="anomalyThresholds" class="mb-2 small text-muted">Umbrales de anomalía: cargando...</div>
+    <canvas id="consumoChart" height="240"></canvas>
+  </div>
+</div>
+
+<script>
+// Load Chart.js via CDN dynamically (lightweight) if not present
+if (typeof Chart === 'undefined') {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/chart.js';
+  document.head.appendChild(s);
+}
+// Poll interval injected from server (ms)
+const UI_POLL_MS = {{ config.get('CONSUMPTION_UI_POLL_MS', 5000) | int }};
+// Timezone offset in hours to display timestamps (e.g. -4)
+const TZ_OFFSET_HOURS = {{ config.get('CONSUMPTION_TZ_OFFSET_HOURS', -4) | int }};
+const TZ_OFFSET_MS = TZ_OFFSET_HOURS * 60 * 60 * 1000;
+
+function fmtIsoWithOffset(iso){
+  try{
+    const d = new Date(iso);
+    const shifted = new Date(d.getTime() + TZ_OFFSET_MS);
+    return shifted.toLocaleString();
+  }catch(e){
+    return iso;
+  }
+}
+async function fetchCurrent(){
+  const res = await fetch("{{ url_for('resident.consumo_api_current') }}");
+  if(!res.ok) return;
+  const data = await res.json();
+  if(!data.ok) return;
+
+  const cur = data.current;
+  const container = document.getElementById('currentCards');
+  container.innerHTML = '';
+    cur.forEach(it => {
+    const card = document.createElement('div');
+    card.className = 'border rounded p-2 bg-light';
+    card.style.minWidth = '140px';
+    const medido = it.medido_en ? new Date(it.medido_en).toLocaleString() : '';
+  const instant = (it.instant !== undefined && it.instant !== null) ? Number(it.instant).toFixed(2) : '-';
+  const lecturaFmt = (it.lectura !== undefined && it.lectura !== null) ? Number(it.lectura).toFixed(2) : '-';
+    card.innerHTML = `<div class="fw-semibold text-capitalize">${it.tipo}</div>
+                      <div class="fs-5">${lecturaFmt} <small class="text-muted">${it.unidad}</small></div>
+                      <div class="small text-muted">${medido}</div>
+                      <div class="small text-primary">En tiempo real: ${instant} ${it.unidad}</div>`;
+    container.appendChild(card);
+  });
+
+  // history
+  const hist = data.history || [];
+  const chart = document.getElementById('historyChart');
+  if(!hist.length){ chart.textContent = 'Sin datos históricos'; return; }
+
+  // Construir tabla simple
+  let html = '<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Hora</th><th>Agua (m3)</th><th>Luz (kWh)</th><th>Gas (m3)</th></tr></thead><tbody>';
+  hist.forEach(h => {
+    const hora = h.hora ? new Date(h.hora).toLocaleTimeString() : '-';
+  const agua = (h.agua !== undefined && h.agua !== null) ? Number(h.agua).toFixed(2) : '-';
+  const luz = (h.luz !== undefined && h.luz !== null) ? Number(h.luz).toFixed(2) : '-';
+  const gas = (h.gas !== undefined && h.gas !== null) ? Number(h.gas).toFixed(2) : '-';
+    html += `<tr><td>${hora}</td><td>${agua}</td><td>${luz}</td><td>${gas}</td></tr>`;
+  });
+  html += '</tbody></table></div>';
+  chart.innerHTML = html;
+}
+
+// Chart handling
+let consumoChart = null;
+async function fetchSeriesAndRender(){
+  // Fuente fija: siempre usar datos registrados en BD
+  const source = 'registered';
+  const range = document.getElementById('seriesRange').value;
+  const bucket = document.getElementById('seriesBucket') ? document.getElementById('seriesBucket').value : '1h';
+  const url = `{{ url_for('resident.consumo_api_series') }}?source=${encodeURIComponent(source)}&range=${encodeURIComponent(range)}&bucket=${encodeURIComponent(bucket)}`;
+  const res = await fetch(url);
+  if(!res.ok) return;
+  const data = await res.json();
+  if(!data.ok) return;
+  const s = data.series || {};
+
+  // build labels as union of timestamps sorted asc
+  const labelsSet = new Set();
+  ['agua','luz','gas'].forEach(k => { (s[k]||[]).forEach(p => labelsSet.add(p.hora)); });
+  const labels = Array.from(labelsSet).sort();
+
+  // Build maps and numeric arrays (numbers, not strings) to let Chart.js animate smoothly
+  const mapAgua = new Map((s['agua']||[]).map(p => [p.hora, Number(p.valor)]));
+  const mapLuz  = new Map((s['luz']||[]).map(p => [p.hora, Number(p.valor)]));
+  const mapGas  = new Map((s['gas']||[]).map(p => [p.hora, Number(p.valor)]));
+
+  // raw arrays (may contain nulls for missing timestamps)
+  const rawAgua = labels.map(l => mapAgua.has(l) ? mapAgua.get(l) : null);
+  const rawLuz  = labels.map(l => mapLuz.has(l)  ? mapLuz.get(l)  : null);
+  const rawGas  = labels.map(l => mapGas.has(l)  ? mapGas.get(l)  : null);
+
+  // Convert to cumulative sums (ascending) BUT reset at the start of each calendar month
+  // This makes multi-month views compare each month's cumulative consumption starting at 0
+  const dataAgua = [];
+  const dataLuz  = [];
+  const dataGas  = [];
+  let sAg = 0, sLu = 0, sGa = 0;
+  let prevMonthKey = null;
+  for (let i = 0; i < labels.length; i++) {
+    const iso = labels[i];
+    // compute local month key using the same TZ offset we use for labels
+    const localDt = new Date(new Date(iso).getTime() + TZ_OFFSET_MS);
+    const monthKey = `${localDt.getFullYear()}-${String(localDt.getMonth() + 1).padStart(2, '0')}`;
+    // if month changed, reset cumulative sums so each month starts from zero
+    if (prevMonthKey !== null && monthKey !== prevMonthKey) {
+      sAg = 0; sLu = 0; sGa = 0;
+    }
+    prevMonthKey = monthKey;
+
+    const vA = rawAgua[i];
+    const vL = rawLuz[i];
+    const vG = rawGas[i];
+
+    if (typeof vA === 'number' && !isNaN(vA)) sAg += Math.max(0, vA);
+    // if null or missing, we keep cumulative unchanged for that series
+    dataAgua.push(Number(sAg.toFixed(3)));
+
+    if (typeof vL === 'number' && !isNaN(vL)) sLu += Math.max(0, vL);
+    dataLuz.push(Number(sLu.toFixed(3)));
+
+    if (typeof vG === 'number' && !isNaN(vG)) sGa += Math.max(0, vG);
+    dataGas.push(Number(sGa.toFixed(3)));
+  }
+
+  const datasets = [
+    { label: 'Agua', data: dataAgua, borderColor: 'rgba(54,162,235,1)', backgroundColor: 'rgba(54,162,235,0.2)', spanGaps: true, tension: 0.2 },
+    { label: 'Luz',  data: dataLuz,  borderColor: 'rgba(255,205,86,1)',  backgroundColor: 'rgba(255,205,86,0.2)',  spanGaps: true, tension: 0.2 },
+    { label: 'Gas',  data: dataGas,  borderColor: 'rgba(255,99,132,1)',  backgroundColor: 'rgba(255,99,132,0.2)',  spanGaps: true, tension: 0.2 }
+  ];
+
+  // Create or update chart
+    if(!consumoChart){
+    const ctx = document.getElementById('consumoChart').getContext('2d');
+    consumoChart = new Chart(ctx, {
+      type: 'line',
+      data: { labels: labels.map(l => fmtIsoWithOffset(l)), datasets },
+      options: {
+        responsive: true,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'top' },
+                   tooltip: {
+                     callbacks: {
+                       title: function(items){
+                         if(!items || !items.length) return '';
+                         // show the formatted label (already shifted)
+                         return items[0].label;
+                       }
+                     }
+                   }
+                 },
+        scales: { x: { display: true }, y: { display: true } },
+        animation: { duration: Math.min(800, Math.max(100, UI_POLL_MS / 2)), easing: 'linear' }
+      }
+    });
+  } else {
+    // Update labels and datasets in-place to avoid re-creating the chart (smoother)
+    consumoChart.data.labels = labels.map(l => fmtIsoWithOffset(l));
+    // Ensure we update existing datasets instead of replacing the array
+    const existing = consumoChart.data.datasets || [];
+    const newSets = [
+      { label: 'Agua', data: dataAgua, borderColor: 'rgba(54,162,235,1)', backgroundColor: 'rgba(54,162,235,0.2)' },
+      { label: 'Luz',  data: dataLuz,  borderColor: 'rgba(255,205,86,1)',  backgroundColor: 'rgba(255,205,86,0.2)' },
+      { label: 'Gas',  data: dataGas,  borderColor: 'rgba(255,99,132,1)',  backgroundColor: 'rgba(255,99,132,0.2)' }
+    ];
+    newSets.forEach((ns, idx) => {
+      if(existing[idx]){
+        existing[idx].label = ns.label;
+        existing[idx].data = ns.data;
+        existing[idx].borderColor = ns.borderColor;
+        existing[idx].backgroundColor = ns.backgroundColor;
+      } else {
+        existing.push(ns);
+      }
+    });
+    // Remove any extra datasets
+    if(existing.length > newSets.length){
+      existing.splice(newSets.length, existing.length - newSets.length);
+    }
+    // Adjust animation duration for a smooth transition
+    try{ consumoChart.options.animation.duration = Math.min(800, Math.max(100, UI_POLL_MS / 2)); }catch(e){}
+    consumoChart.update();
+  }
+}
+
+// Wire filters
+document.addEventListener('DOMContentLoaded', () => {
+  const rng = document.getElementById('seriesRange');
+  const bucket = document.getElementById('seriesBucket');
+  rng.addEventListener('change', fetchSeriesAndRender);
+  if(bucket) bucket.addEventListener('change', fetchSeriesAndRender);
+  // initial render (after Chart.js loads)
+  const waitForChart = setInterval(() => {
+    if (typeof Chart !== 'undefined'){
+      clearInterval(waitForChart);
+      fetchSeriesAndRender();
+      // Auto-refresh chart using same poll ms as current readings
+      try{
+        const uiPoll = {{ config.get('CONSUMPTION_UI_POLL_MS', 5000) | int }};
+        setInterval(fetchSeriesAndRender, uiPoll);
+      }catch(e){
+        // fallback to 5s
+        setInterval(fetchSeriesAndRender, 5000);
+      }
+    }
+  }, 100);
+});
+
+// Polling configurable desde app.config (CONSUMPTION_UI_POLL_MS)
+fetchCurrent();
+setInterval(fetchCurrent, {{ config.get('CONSUMPTION_UI_POLL_MS', 5000) | int }});
+
+// Toggle generation pause button logic
+async function refreshPauseButton(){
+  try{
+    const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+    const r = await fetch("{{ url_for('resident.consumo_get_pause') }}", { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+    if(!r.ok) return;
+    const j = await r.json();
+    if(!j.ok) return;
+    const btn = document.getElementById('toggleGenBtn');
+    if(!btn) return;
+    if(j.paused){
+      btn.textContent = 'Generación pausada (click para reanudar)';
+      btn.classList.remove('btn-outline-danger');
+      btn.classList.add('btn-success');
+    } else {
+      btn.textContent = 'Pausar generación';
+      btn.classList.remove('btn-success');
+      btn.classList.add('btn-outline-danger');
+    }
+  }catch(e){ }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = document.getElementById('toggleGenBtn');
+  if(btn){
+    btn.addEventListener('click', async () => {
+      try{
+        const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+        const res = await fetch("{{ url_for('resident.consumo_toggle_pause') }}", {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrf,
+            'X-CSRF-Token': csrf
+          }
+        });
+        if(!res.ok) return;
+        const j = await res.json();
+        if(!j.ok) return;
+        refreshPauseButton();
+      }catch(e){ }
+    });
+    // inicializar estado
+    refreshPauseButton();
+  }
+
+  // Manual submit handler
+  const manualBtn = document.getElementById('manualSubmitBtn');
+  if(manualBtn){
+    manualBtn.addEventListener('click', async () => {
+      try{
+        const valInput = document.getElementById('manualValue');
+        const tipoSel = document.getElementById('manualTipo');
+        const lectura = valInput ? Number(valInput.value) : NaN;
+        const tipo = tipoSel ? tipoSel.value : 'luz';
+        if(isNaN(lectura)) { alert('Introduce un valor numérico válido'); return; }
+        const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+        const res = await fetch("{{ url_for('resident.consumo_manual') }}", {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrf,
+            'X-CSRF-Token': csrf
+          },
+          body: JSON.stringify({ tipo: tipo, lectura: lectura })
+        });
+        if(!res.ok){
+          const txt = await res.text();
+          alert('Error al registrar: ' + txt);
+          return;
+        }
+        const j = await res.json();
+        if(!j.ok){ alert('Error: ' + (j.error||'unknown')); return; }
+        // success: clear input and refresh UI
+        if(valInput) valInput.value = '';
+        fetchCurrent();
+        fetchSeriesAndRender();
+        alert('Registrado id: ' + j.id_consumo);
+      }catch(e){ alert('Error al enviar lectura'); }
+    });
+  }
+
+  // Limits load/save
+  const saveLimitsBtn = document.getElementById('saveLimitsBtn');
+  async function loadLimits(){
+    try{
+      const r = await fetch("{{ url_for('resident.consumo_get_limits') }}", { credentials: 'same-origin' });
+      if(!r.ok) return;
+      const j = await r.json();
+      if(!j.ok) return;
+      const lim = j.limits || {};
+      if(lim.agua !== undefined) document.getElementById('limiteAgua').value = lim.agua;
+      if(lim.luz !== undefined) document.getElementById('limiteLuz').value = lim.luz;
+      if(lim.gas !== undefined) document.getElementById('limiteGas').value = lim.gas;
+      // anomaly thresholds
+      const an = j.anomaly_thresholds || {};
+      const anDiv = document.getElementById('anomalyThresholds');
+      if(anDiv){
+        const parts = [];
+        ['agua','luz','gas'].forEach(t => {
+          if(an[t] !== undefined && an[t] !== null){
+            parts.push(`${t.charAt(0).toUpperCase()+t.slice(1)}: ${Number(an[t]).toFixed(3)}`);
+          }
+        });
+        anDiv.textContent = parts.length ? ('Umbrales de anomalía — ' + parts.join(' | ')) : 'Umbrales de anomalía: (no definidos)';
+      }
+    }catch(e){ }
+  }
+  if(saveLimitsBtn){
+    saveLimitsBtn.addEventListener('click', async () => {
+      try{
+        const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+        const data = {
+          agua: document.getElementById('limiteAgua').value || null,
+          luz: document.getElementById('limiteLuz').value || null,
+          gas: document.getElementById('limiteGas').value || null
+        };
+        const res = await fetch("{{ url_for('resident.consumo_set_limits') }}", {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'X-CSRF-Token': csrf },
+          body: JSON.stringify(data)
+        });
+        if(!res.ok){ alert('Error guardando límites'); return; }
+        const j = await res.json();
+        if(!j.ok){ alert('Error: ' + (j.error||'unknown')); return; }
+        alert('Límites guardados');
+      }catch(e){ alert('Error guardando límites'); }
+    });
+    // load initially
+    loadLimits();
+  }
+});
+
+// Cost estimation modal logic
+document.addEventListener('DOMContentLoaded', () => {
+  const showBtn = document.getElementById('showCostBtn');
+  const doBtn = document.getElementById('doCalcBtn');
+  const resultsDiv = document.getElementById('costResults');
+  const modalEl = document.getElementById('costModal');
+  // sensible defaults calculated from your provided bills
+  const defaultPriceLuz = 174.50 / 150.0; // Bs per kWh
+  const defaultPriceAgua = 33.10 / 15.0;  // Bs per m3
+  const defaultPriceGas = 1.0; // estimated Bs per m3 (adjustable)
+
+    async function loadCurrentTotals(){
+    try{
+      const r = await fetch("{{ url_for('resident.consumo_api_current') }}", { credentials: 'same-origin' });
+      if(!r.ok) return { agua:0, luz:0, gas:0 };
+      const j = await r.json();
+      if(!j.ok) return { agua:0, luz:0, gas:0 };
+      const totals = { agua: 0, luz: 0, gas: 0 };
+      (j.current || []).forEach(it => {
+        const k = (it.tipo || '').toLowerCase();
+        if(k && typeof it.lectura !== 'undefined') totals[k] = Number(it.lectura || 0);
+      });
+      return totals;
+    }catch(e){ return { agua:0, luz:0, gas:0 }; }
+  }
+
+    if(showBtn){
+    showBtn.addEventListener('click', async () => {
+      const totals = await loadCurrentTotals();
+      // try to load stored prices from server
+      let prices = null;
+      try{
+        const r = await fetch("{{ url_for('resident.consumo_get_prices') }}", { credentials: 'same-origin' });
+        if(r.ok){
+          const j = await r.json();
+          if(j.ok && j.prices) prices = j.prices;
+        }
+      }catch(e){ }
+      // fallback to localStorage or defaults
+      if(!prices){
+        try{ prices = JSON.parse(localStorage.getItem('consumo_prices') || 'null'); }catch(e){ prices = null; }
+      }
+      if(prices && prices.luz) try{ document.getElementById('priceLuz').value = Number(prices.luz).toFixed(4); }catch(e){}
+      else try{ document.getElementById('priceLuz').value = (defaultPriceLuz).toFixed(4); }catch(e){}
+      if(prices && prices.agua) try{ document.getElementById('priceAgua').value = Number(prices.agua).toFixed(4); }catch(e){}
+      else try{ document.getElementById('priceAgua').value = (defaultPriceAgua).toFixed(4); }catch(e){}
+      if(prices && prices.gas) try{ document.getElementById('priceGas').value = Number(prices.gas).toFixed(4); }catch(e){}
+      else try{ document.getElementById('priceGas').value = (defaultPriceGas).toFixed(4); }catch(e){}
+
+      // show totals preview
+      if(resultsDiv){
+        resultsDiv.innerHTML = `<p class="small">Totales (mes actual): <strong>Agua:</strong> ${totals.agua.toFixed(3)} m3 — <strong>Luz:</strong> ${totals.luz.toFixed(3)} kWh — <strong>Gas:</strong> ${totals.gas.toFixed(3)} m3</p>`;
+      }
+      try{ modalEl.dataset.totales = JSON.stringify(totals); }catch(e){}
+      try{ const bs = new bootstrap.Modal(modalEl); bs.show(); }catch(e){ }
+    });
+  }
+
+  if(doBtn){
+    doBtn.addEventListener('click', async () => {
+      try{
+        const tot = modalEl.dataset.totales ? JSON.parse(modalEl.dataset.totales) : {agua:0,luz:0,gas:0};
+        const pL = Number(document.getElementById('priceLuz').value) || 0;
+        const pA = Number(document.getElementById('priceAgua').value) || 0;
+        const pG = Number(document.getElementById('priceGas').value) || 0;
+        const costL = tot.luz * pL;
+        const costA = tot.agua * pA;
+        const costG = tot.gas * pG;
+        const sum = costL + costA + costG;
+        const html = `
+          <div class="table-responsive">
+            <table class="table table-sm">
+              <tbody>
+                <tr><td>Luz</td><td class="text-end">${tot.luz.toFixed(3)} kWh</td><td class="text-end">${pL.toFixed(4)} Bs/kWh</td><td class="text-end fw-semibold">${costL.toFixed(2)} Bs</td></tr>
+                <tr><td>Agua</td><td class="text-end">${tot.agua.toFixed(3)} m3</td><td class="text-end">${pA.toFixed(4)} Bs/m3</td><td class="text-end fw-semibold">${costA.toFixed(2)} Bs</td></tr>
+                <tr><td>Gas</td><td class="text-end">${tot.gas.toFixed(3)} m3</td><td class="text-end">${pG.toFixed(4)} Bs/m3</td><td class="text-end fw-semibold">${costG.toFixed(2)} Bs</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="d-flex justify-content-end"><div class="fw-bold">Total aproximado: ${sum.toFixed(2)} Bs</div></div>
+        `;
+        resultsDiv.innerHTML = html;
+        // persist prices to server and localStorage
+        const payload = { luz: pL, agua: pA, gas: pG };
+        try{
+          const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+          const r = await fetch("{{ url_for('resident.consumo_set_prices') }}", {
+              method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'X-CSRF-Token': csrf },
+              body: JSON.stringify(payload)
+            });
+          if(r.ok){
+            const j = await r.json();
+            if(j.ok) localStorage.setItem('consumo_prices', JSON.stringify(payload));
+          }
+        }catch(e){ try{ localStorage.setItem('consumo_prices', JSON.stringify(payload)); }catch(e){} }
+
+      }catch(e){ resultsDiv.innerHTML = '<div class="text-danger small">Error calculando el costo</div>'; }
+    });
+  }
+
+  // Save prices button handler (explicit save)
+  const saveBtn = document.getElementById('savePricesBtn');
+  if(saveBtn){
+    saveBtn.addEventListener('click', async () => {
+      try{
+        const pL = Number(document.getElementById('priceLuz').value) || 0;
+        const pA = Number(document.getElementById('priceAgua').value) || 0;
+        const pG = Number(document.getElementById('priceGas').value) || 0;
+        const payload = { luz: pL, agua: pA, gas: pG };
+        let saved = false;
+        try{
+          const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+          const r = await fetch("{{ url_for('resident.consumo_set_prices') }}", {
+            method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'X-CSRF-Token': csrf },
+            body: JSON.stringify(payload)
+          });
+          if(r.ok){
+            const j = await r.json();
+            if(j.ok) saved = true;
+          }
+        }catch(e){ }
+        try{ localStorage.setItem('consumo_prices', JSON.stringify(payload)); }catch(e){}
+        // show ephemeral confirmation
+        const orig = saveBtn.innerHTML;
+        saveBtn.innerHTML = 'Guardado ✓';
+        saveBtn.classList.remove('btn-outline-primary');
+        saveBtn.classList.add('btn-success');
+        setTimeout(() => { saveBtn.innerHTML = orig; saveBtn.classList.remove('btn-success'); saveBtn.classList.add('btn-outline-primary'); }, 1500);
+      }catch(e){ }
+    });
+  }
+
+});
+</script>
+
+{% endblock %}

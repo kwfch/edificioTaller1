@@ -1,0 +1,33 @@
+<!-- /edificio-login/app/admin/templates/admin/votaciones/index.html  -->
+{% extends 'admin/base.html' %}
+
+{% block content %}
+<div class="container">
+  <h1>Votaciones</h1>
+  <div class="mb-3">
+    <a class="btn btn-primary" href="{{ url_for('admin.votaciones_new') }}">Crear nueva votación</a>
+  </div>
+  {% if votaciones %}
+    <ul class="list-group">
+      {% for v in votaciones %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <div>
+            <strong>{{ v.titulo }}</strong><br>
+            <small class="text-muted">{{ v.descripcion }}</small><br>
+            <small class="text-muted">Inicio: {% if v.fecha_inicio %}{{ v.fecha_inicio }}{% else %}--{% endif %} &nbsp; Fin: {% if v.fecha_fin %}{{ v.fecha_fin }}{% else %}--{% endif %}</small>
+          </div>
+          <div>
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.votaciones_view', id_votacion=v.id_votacion) }}">Ver</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.votaciones_results', id_votacion=v.id_votacion) }}">Resultados</a>
+            <form method="post" action="{{ url_for('admin.votaciones_delete', id_votacion=v.id_votacion) }}" style="display:inline-block;">
+              <button class="btn btn-sm btn-outline-danger" type="submit">Eliminar</button>
+            </form>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No hay votaciones.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,204 @@
+<!-- /edificio-login/app/admin/templates/admin/consumo.html -->
+{% extends "admin/base.html" %}
+{% block title %}Consumo - Admin{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <div class="d-flex gap-2 align-items-center">
+    <h1 class="h5 mb-0">Gestión de recursos y consumo (Admin)</h1>
+  </div>
+  <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <div class="row">
+      <div class="col-12 col-md-4">
+        <label class="form-label small">Departamento</label>
+        <select id="adminDepartamento" class="form-select form-select-sm">
+          <option value="">-- Selecciona departamento --</option>
+          {% for d in departamentos %}
+          <option value="{{ d.id_departamento }}">#{{ d.id_departamento }} - {{ d.nombre or ('Dept ' ~ d.id_departamento) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-8">
+        <h6>Filtros</h6>
+        <div class="d-flex gap-2 align-items-center">
+          <label class="mb-0 small">Ventana:</label>
+          <select id="seriesRange" class="form-select form-select-sm w-auto">
+            <option value="day">Día</option>
+            <option value="week">Semana</option>
+            <option value="month">Mes</option>
+            <option value="3months">Últimos 3 meses</option>
+            <option value="6months">Últimos 6 meses</option>
+            <option value="year">Año</option>
+          </select>
+          <label class="mb-0 small">Bucket:</label>
+          <select id="seriesBucket" class="form-select form-select-sm w-auto">
+            <option value="1mes">1 mes</option>
+            <option value="1m">1 minuto</option>
+            <option value="3m">3 minutos</option>
+            <option value="5m">5 minutos</option>
+            <option value="15m">15 minutos</option>
+            <option value="1h" selected>1 hora</option>
+            <option value="1d">1 día</option>
+            <option value="1w">1 semana</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <div id="anomalyThresholds" class="mb-2 small text-muted">Umbrales de anomalía: (seleccione departamento)</div>
+    <canvas id="consumoChart" height="240"></canvas>
+  </div>
+</div>
+
+<script>
+// Reuse same Chart.js loader
+if (typeof Chart === 'undefined') {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/chart.js';
+  document.head.appendChild(s);
+}
+
+// Config values injected from server
+const UI_POLL_MS = {{ config.get('CONSUMPTION_UI_POLL_MS', 5000) | int }};
+const TZ_OFFSET_HOURS = {{ config.get('CONSUMPTION_TZ_OFFSET_HOURS', -4) | int }};
+const TZ_OFFSET_MS = TZ_OFFSET_HOURS * 60 * 60 * 1000;
+
+function fmtIsoWithOffset(iso){
+  try{ const d = new Date(iso); const shifted = new Date(d.getTime() + TZ_OFFSET_MS); return shifted.toLocaleString(); }catch(e){ return iso; }
+}
+
+async function fetchSeriesAndRender(){
+  const depSel = document.getElementById('adminDepartamento');
+  const depId = depSel ? depSel.value : null;
+  if(!depId) { document.getElementById('anomalyThresholds').textContent = 'Umbrales de anomalía: (seleccione departamento)'; return; }
+
+  const source = 'registered';
+  const range = document.getElementById('seriesRange').value;
+  const bucket = document.getElementById('seriesBucket') ? document.getElementById('seriesBucket').value : '1h';
+  const url = `{{ url_for('admin.consumo_api_series_admin') }}?departamento_id=${encodeURIComponent(depId)}&source=${encodeURIComponent(source)}&range=${encodeURIComponent(range)}&bucket=${encodeURIComponent(bucket)}`;
+  const res = await fetch(url);
+  if(!res.ok) return;
+  const data = await res.json();
+  if(!data.ok) return;
+  const s = data.series || {};
+
+  const labelsSet = new Set();
+  ['agua','luz','gas'].forEach(k => { (s[k]||[]).forEach(p => labelsSet.add(p.hora)); });
+  const labels = Array.from(labelsSet).sort();
+
+  const mapAgua = new Map((s['agua']||[]).map(p => [p.hora, Number(p.valor)]));
+  const mapLuz  = new Map((s['luz']||[]).map(p => [p.hora, Number(p.valor)]));
+  const mapGas  = new Map((s['gas']||[]).map(p => [p.hora, Number(p.valor)]));
+
+  const rawAgua = labels.map(l => mapAgua.has(l) ? mapAgua.get(l) : null);
+  const rawLuz  = labels.map(l => mapLuz.has(l) ? mapLuz.get(l) : null);
+  const rawGas  = labels.map(l => mapGas.has(l) ? mapGas.get(l) : null);
+
+  const dataAgua = [];
+  const dataLuz  = [];
+  const dataGas  = [];
+  let sAg = 0, sLu = 0, sGa = 0;
+  let prevMonthKey = null;
+  for (let i = 0; i < labels.length; i++) {
+    const iso = labels[i];
+    const localDt = new Date(new Date(iso).getTime() + TZ_OFFSET_MS);
+    const monthKey = `${localDt.getFullYear()}-${String(localDt.getMonth() + 1).padStart(2, '0')}`;
+    if (prevMonthKey !== null && monthKey !== prevMonthKey) {
+      sAg = 0; sLu = 0; sGa = 0;
+    }
+    prevMonthKey = monthKey;
+    const vA = rawAgua[i]; const vL = rawLuz[i]; const vG = rawGas[i];
+    if (typeof vA === 'number' && !isNaN(vA)) sAg += Math.max(0, vA);
+    dataAgua.push(Number(sAg.toFixed(3)));
+    if (typeof vL === 'number' && !isNaN(vL)) sLu += Math.max(0, vL);
+    dataLuz.push(Number(sLu.toFixed(3)));
+    if (typeof vG === 'number' && !isNaN(vG)) sGa += Math.max(0, vG);
+    dataGas.push(Number(sGa.toFixed(3)));
+  }
+
+  const datasets = [
+    { label: 'Agua', data: dataAgua, borderColor: 'rgba(54,162,235,1)', backgroundColor: 'rgba(54,162,235,0.2)', spanGaps: true, tension: 0.2 },
+    { label: 'Luz',  data: dataLuz,  borderColor: 'rgba(255,205,86,1)',  backgroundColor: 'rgba(255,205,86,0.2)',  spanGaps: true, tension: 0.2 },
+    { label: 'Gas',  data: dataGas,  borderColor: 'rgba(255,99,132,1)',  backgroundColor: 'rgba(255,99,132,0.2)',  spanGaps: true, tension: 0.2 }
+  ];
+
+  if(!window.adminConsumoChart){
+    const ctx = document.getElementById('consumoChart').getContext('2d');
+    window.adminConsumoChart = new Chart(ctx, {
+      type: 'line',
+      data: { labels: labels.map(l => fmtIsoWithOffset(l)), datasets },
+      options: { responsive: true, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'top' } }, scales: { x: { display: true }, y: { display: true } }, animation: { duration: Math.min(800, Math.max(100, UI_POLL_MS / 2)), easing: 'linear' } }
+    });
+  } else {
+    window.adminConsumoChart.data.labels = labels.map(l => fmtIsoWithOffset(l));
+    const existing = window.adminConsumoChart.data.datasets || [];
+    const newSets = [
+      { label: 'Agua', data: dataAgua, borderColor: 'rgba(54,162,235,1)', backgroundColor: 'rgba(54,162,235,0.2)' },
+      { label: 'Luz',  data: dataLuz,  borderColor: 'rgba(255,205,86,1)',  backgroundColor: 'rgba(255,205,86,0.2)' },
+      { label: 'Gas',  data: dataGas,  borderColor: 'rgba(255,99,132,1)',  backgroundColor: 'rgba(255,99,132,0.2)' }
+    ];
+    newSets.forEach((ns, idx) => {
+      if(existing[idx]){ existing[idx].label = ns.label; existing[idx].data = ns.data; existing[idx].borderColor = ns.borderColor; existing[idx].backgroundColor = ns.backgroundColor; }
+      else existing.push(ns);
+    });
+    if(existing.length > newSets.length) existing.splice(newSets.length, existing.length - newSets.length);
+    try{ window.adminConsumoChart.options.animation.duration = Math.min(800, Math.max(100, UI_POLL_MS / 2)); }catch(e){}
+    window.adminConsumoChart.update();
+  }
+}
+
+// Wire events
+document.addEventListener('DOMContentLoaded', () => {
+  const dep = document.getElementById('adminDepartamento');
+  const rng = document.getElementById('seriesRange');
+  const bucket = document.getElementById('seriesBucket');
+  if(dep) dep.addEventListener('change', () => { fetchSeriesAndRender(); loadAnomalyThresholds(); });
+  if(rng) rng.addEventListener('change', fetchSeriesAndRender);
+  if(bucket) bucket.addEventListener('change', fetchSeriesAndRender);
+
+  // auto-refresh
+  const waitForChart = setInterval(() => {
+    if (typeof Chart !== 'undefined'){
+  clearInterval(waitForChart);
+  fetchSeriesAndRender();
+  // also load thresholds for initial departamento selection
+  try{ loadAnomalyThresholds(); }catch(e){}
+  try{ setInterval(fetchSeriesAndRender, UI_POLL_MS); }catch(e){ setInterval(fetchSeriesAndRender, 5000); }
+    }
+  }, 100);
+});
+
+// anomaly thresholds: not available via admin API yet
+// we can compute or expose them later; for now show placeholder
+async function loadAnomalyThresholds(){
+  const depSel = document.getElementById('adminDepartamento');
+  const depId = depSel ? depSel.value : null;
+  const anDiv = document.getElementById('anomalyThresholds');
+  if(!depId){ if(anDiv) anDiv.textContent = 'Umbrales de anomalía: (seleccione departamento)'; return; }
+  try{
+    const r = await fetch(`{{ url_for('admin.consumo_get_limits_admin') }}?departamento_id=${encodeURIComponent(depId)}`);
+    if(!r.ok) { if(anDiv) anDiv.textContent = 'Umbrales de anomalía: (error al cargar)'; return; }
+    const j = await r.json();
+    if(!j.ok){ if(anDiv) anDiv.textContent = 'Umbrales de anomalía: (no definidos)'; return; }
+    const an = j.anomaly_thresholds || {};
+    if(anDiv){
+      const parts = [];
+      ['agua','luz','gas'].forEach(t => { if(an[t] !== undefined && an[t] !== null) parts.push(`${t.charAt(0).toUpperCase()+t.slice(1)}: ${Number(an[t]).toFixed(3)}`); });
+      anDiv.textContent = parts.length ? ('Umbrales de anomalía — ' + parts.join(' | ')) : 'Umbrales de anomalía: (no definidos)';
+    }
+  }catch(e){ if(anDiv) anDiv.textContent = 'Umbrales de anomalía: (error)'; }
+}
+
+// call once at load when department is already selected
+document.addEventListener('DOMContentLoaded', () => { setTimeout(loadAnomalyThresholds, 200); });
+
+</script>
+
+{% endblock %}

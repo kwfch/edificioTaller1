@@ -1,0 +1,22 @@
+<!-- edificio-login/app/admin/templates/admin/base.html -->
+{% extends "base.html" %}
+{% block title %}Admin - {% endblock %}
+{% block content %}
+<div class="row">
+  <div class="col-12 col-md-3 col-xl-2 mb-3">
+    <div class="list-group">
+      <a class="list-group-item list-group-item-action" href="{{ url_for('admin.dashboard') }}">Dashboard</a>
+      <a class="list-group-item list-group-item-action" href="{{ url_for('admin.users') }}">Usuarios</a>
+      <a class="list-group-item list-group-item-action" href="{{ url_for('admin.activos_index') }}">Activos</a>
+      <a class="list-group-item list-group-item-action" href="{{ url_for('admin.tickets_index') }}">Incidencias</a>
+      <a class="list-group-item list-group-item-action" href="{{ url_for('admin.roles_index') }}">Roles</a>
+      <a class="list-group-item list-group-item-action" href="{{ url_for('admin.areas_index') }}">Áreas</a>
+      <a class="list-group-item list-group-item-action" href="{{ url_for('admin.reservas_calendar') }}">Reservas</a>
+      <a class="list-group-item list-group-item-action" href="{{ url_for('admin.consumo_index') }}">Consumo</a>
+    </div>
+  </div>
+  <div class="col-12 col-md-9 col-xl-10">
+    {% block admin_content %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

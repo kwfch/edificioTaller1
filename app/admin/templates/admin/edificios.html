@@ -1,0 +1,76 @@
+<!-- /edificio-login/app/admin/templates/admin/edificios.html -->
+{% extends "base.html" %}
+{% block title %}Edificios{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h5 mb-0">Administrar edificios</h1>
+  <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h5 class="card-title">Añadir edificio</h5>
+        <form method="post" action="{{ url_for('admin.edificios_create') }}" class="needs-validation" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <label class="form-label">Nombre</label>
+            <input class="form-control" name="nombre" required placeholder="Ej: Torre A">
+            <div class="invalid-feedback">Obligatorio.</div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Dirección (opcional)</label>
+            <input class="form-control" name="direccion" placeholder="Ej: Av. Principal 123">
+          </div>
+          <div class="d-grid mt-3">
+            <button class="btn btn-primary">Crear edificio</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h5 class="card-title">Listado</h5>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle">
+            <thead><tr><th>ID</th><th>Nombre</th><th>Dirección</th></tr></thead>
+            <tbody>
+              {% for e in edificios %}
+              <tr>
+                <td>{{ e.id_edificio }}</td>
+                <td>{{ e.nombre }}</td>
+                <td>{{ e.direccion or '-' }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="3" class="text-body-secondary">No hay edificios aún.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="text-body-secondary small mb-0">Luego podemos añadir edición/eliminación.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(() => {
+  'use strict';
+  const forms = document.querySelectorAll('.needs-validation');
+  Array.from(forms).forEach(f => {
+    f.addEventListener('submit', e => {
+      if (!f.checkValidity()) { e.preventDefault(); e.stopPropagation(); }
+      f.classList.add('was-validated');
+    }, false);
+  });
+})();
+</script>
+{% endblock %}

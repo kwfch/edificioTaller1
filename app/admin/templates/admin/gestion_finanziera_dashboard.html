@@ -1,0 +1,111 @@
+<!-- /edificio-login/app/admin/templates/admin/gestion_finanziera_dashboard.html -->
+{% extends "base.html" %}
+{% block title %}Admin - Gestión Financiera{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <h3 class="mb-4 fw-semibold text-primary">Gestión Financiera</h3>
+  <p class="text-muted mb-4">
+    Accede a los módulos financieros del edificio desde este panel.
+  </p>
+
+  <div class="row g-4">
+
+    <!-- Tarjeta: Cobro de mantenimiento -->
+    <div class="col-sm-6 col-lg-4 col-xl-3">
+      <div class="card border-0 shadow-sm h-100 card-hover">
+        <div class="card-body d-flex flex-column justify-content-between text-center p-4">
+          <div>
+            <div class="display-5 mb-3 text-primary">💰</div>
+            <h5 class="card-title fw-semibold">Cobro de Mantenimiento</h5>
+            <p class="card-text text-muted small">
+              Genera cobros de mantenimiento a los residentes registrados.
+            </p>
+          </div>
+
+          <form action="{{ url_for('pago_mantenimiento.admin_gestion_financiera') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-primary w-100 mt-3">
+              Realizar Cobro
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ✅ NUEVA TARJETA: Cobro de alquiler -->
+    <div class="col-sm-6 col-lg-4 col-xl-3">
+      <div class="card border-0 shadow-sm h-100 card-hover">
+        <div class="card-body d-flex flex-column justify-content-between text-center p-4">
+          <div>
+            <div class="display-5 mb-3 text-success">🏠</div>
+            <h5 class="card-title fw-semibold">Cobro de Alquiler</h5>
+            <p class="card-text text-muted small">
+              Registra y administra los cobros de alquiler de los residentes.
+            </p>
+          </div>
+
+          <form action="{{ url_for('pago_alquiler.admin_list_residentes') }}" method="GET">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-success w-100 mt-3">
+              Realizar Cobro
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+        <!-- 💼 NUEVA TARJETA: Pago al personal -->
+    <div class="col-sm-6 col-lg-4 col-xl-3">
+      <div class="card border-0 shadow-sm h-100 card-hover">
+        <div class="card-body d-flex flex-column justify-content-between text-center p-4">
+          <div>
+            <div class="display-5 mb-3 text-warning">👷‍♂️</div>
+            <h5 class="card-title fw-semibold">Pago al Personal</h5>
+            <p class="card-text text-muted small">
+              Administra los pagos de servicios al personal técnico y operativo.
+            </p>
+          </div>
+
+          <form action="/pago_personal/admin/tecnicos" method="GET">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-warning w-100 mt-3">
+              Realizar Pago
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- Tarjeta: Reportes financieros -->
+    <div class="col-sm-6 col-lg-4 col-xl-3">
+      <div class="card border-0 shadow-sm h-100 card-hover">
+        <div class="card-body d-flex flex-column justify-content-between text-center p-4">
+          <div>
+            <div class="display-5 mb-3 text-secondary">📊</div>
+            <h5 class="card-title fw-semibold">Reportes Financieros</h5>
+            <p class="card-text text-muted small">
+              Consulta los ingresos, egresos y morosidad del edificio.
+            </p>
+          </div>
+          <a href="{{ url_for('pago_mantenimiento.admin_reportes_financieros') }}" class="btn btn-outline-secondary w-100 mt-3">
+            Ver reportes financieros
+          </a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<style>
+.card-hover {
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 6px 16px rgba(161, 113, 113, 0.08);
+}
+</style>
+{% endblock %}

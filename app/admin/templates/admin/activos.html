@@ -1,0 +1,127 @@
+<!-- /edificio-login/app/admin/templates/admin/activos.html -->
+{% extends "base.html" %}
+{% block title %}Activos{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h5 mb-0">Gestión de activos</h1>
+  <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+</div>
+
+<div class="row g-3">
+  <!-- Alta de activo -->
+  <div class="col-12 col-lg-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h5 class="card-title">Añadir activo</h5>
+
+        {% set no_edificios = (not edificios or edificios|length == 0) %}
+        {% if no_edificios %}
+          <div class="alert alert-warning">
+            No hay edificios cargados. Primero crea uno en
+            <a class="alert-link" href="{{ url_for('admin.edificios_index') }}">Administrar edificios</a>.
+          </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('admin.activos_create') }}" class="needs-validation" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="mb-2">
+            <label class="form-label">Edificio</label>
+            <select class="form-select" name="id_edificio" required {% if no_edificios %}disabled{% endif %}>
+              <option value="" selected disabled>Selecciona un edificio…</option>
+              {% for e in edificios %}
+                <option value="{{ e.id_edificio }}">{{ e.nombre }}</option>
+              {% endfor %}
+            </select>
+            <div class="invalid-feedback">Selecciona un edificio.</div>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label">Nombre</label>
+            <input class="form-control" name="nombre" required placeholder="Ej: Bomba de agua A-1" {% if no_edificios %}disabled{% endif %}>
+            <div class="invalid-feedback">Obligatorio.</div>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label">Categoría</label>
+            <input class="form-control" name="categoria" placeholder="Ej: Hidráulico, Eléctrico, etc." {% if no_edificios %}disabled{% endif %}>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label">Ubicación</label>
+            <input class="form-control" name="ubicacion" placeholder="Ej: Sótano - Cuarto de bombas" {% if no_edificios %}disabled{% endif %}>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label">Estado</label>
+            <select class="form-select" name="estado" {% if no_edificios %}disabled{% endif %}>
+              <option value="operativo" selected>Operativo</option>
+              <option value="en_mantenimiento">En mantenimiento</option>
+              <option value="fuera_de_servicio">Fuera de servicio</option>
+            </select>
+          </div>
+
+          <div class="d-grid mt-3">
+            <button class="btn btn-primary" {% if no_edificios %}disabled{% endif %}>Crear activo</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Listado -->
+  <div class="col-12 col-lg-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h5 class="card-title">Activos registrados</h5>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Categoría</th>
+                <th>Estado</th>
+                <th>Ubicación</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for a in activos %}
+              <tr>
+                <td>{{ a.id_activo }}</td>
+                <td>{{ a.nombre }}</td>
+                <td>{{ a.categoria or '-' }}</td>
+                <td>
+                  {% set m = {'operativo':'success','en_mantenimiento':'warning','fuera_de_servicio':'secondary'} %}
+                  <span class="badge text-bg-{{ m.get(a.estado, 'light') }}">{{ a.estado }}</span>
+                </td>
+                <td>{{ a.ubicacion or '-' }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="5" class="text-body-secondary">No hay activos aún.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="text-body-secondary small mb-0">Luego podemos añadir edición/eliminación de activos.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(() => {
+  'use strict';
+  const forms = document.querySelectorAll('.needs-validation');
+  Array.from(forms).forEach(f => {
+    f.addEventListener('submit', e => {
+      if (!f.checkValidity()) { e.preventDefault(); e.stopPropagation(); }
+      f.classList.add('was-validated');
+    }, false);
+  });
+})();
+</script>
+{% endblock %}

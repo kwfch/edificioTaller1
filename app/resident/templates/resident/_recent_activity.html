@@ -1,0 +1,17 @@
+<!-- /edificio-login/app/residen/templates/resident/_recent_activity.html -->
+<div class="card shadow-sm">
+  <div class="card-body">
+    <h6 class="card-title mb-2">Actividad reciente</h6>
+    {% set evs = events if events is defined else (recent_events if recent_events is defined else []) %}
+    <ul class="list-unstyled mb-0 recent-activity-list">
+      {% for ev in evs %}
+        <li class="py-2 border-bottom">
+          <div class="small text-body-secondary">{{ ev.ts }}</div>
+          <div>{{ ev.title if ev.title is defined else (ev.text if ev.text is defined else '') }}</div>
+        </li>
+      {% else %}
+        <li class="text-body-secondary">Sin actividad reciente.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>

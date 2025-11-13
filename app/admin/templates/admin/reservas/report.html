@@ -1,0 +1,42 @@
+<!-- /edificio-login/app/admin/templates/admin/reservas/report.html  -->
+{% extends "base.html" %}
+{% block title %}Reporte de Reservas{% endblock %}
+{% block content %}
+<div class="container mt-3">
+  <h3>Reporte de Reservas</h3>
+  <p class="small text-muted">Generado: {{ utcnow or '' }}</p>
+  <table class="table table-sm table-striped">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Área</th>
+        <th>Residente</th>
+        <th>Fecha</th>
+        <th>Horario</th>
+        <th>Estado</th>
+        <th>Pago recibido</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in reservas %}
+      <tr>
+        <td>{{ r.id_reserva }}</td>
+        <td>{{ r.area.nombre if r.area else '-' }}</td>
+        <td>{{ r.residente.usuario.username if r.residente and r.residente.usuario else '-' }}</td>
+        <td>{{ r.fecha }}</td>
+        <td>{{ r.hora_inicio.strftime('%H:%M') }} – {{ r.hora_fin.strftime('%H:%M') }}</td>
+        <td>{{ r.estado }}</td>
+        <td>
+          {% if payments_map.get(r.id_reserva) %}
+            {% set p = payments_map.get(r.id_reserva) %}
+            {{ p.monto_personal }} {% if p.pagado_en %} (el {{ p.pagado_en.strftime('%Y-%m-%d') }}){% endif %}
+          {% else %}
+            -
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

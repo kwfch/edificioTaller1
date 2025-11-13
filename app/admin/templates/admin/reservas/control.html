@@ -1,0 +1,152 @@
+<!-- /edificio-login/app/admin/templates/admin/reservas/control.html  -->
+{% extends "base.html" %}
+{% block title %}Control de reserva #{{ reserva.id_reserva }}{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h5 mb-0">Control de entrega — Reserva #{{ reserva.id_reserva }}</h1>
+  <a href="{{ url_for('admin.reservas_index') }}" class="btn btn-outline-secondary btn-sm">Volver</a>
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <dl class="row small mb-0">
+      <dt class="col-3 col-md-2">Área</dt>
+      <dd class="col-9 col-md-4">
+        {{ reserva.area.nombre if reserva.area else '-' }}
+        {% if reserva.area and reserva.area.tipo %}
+          <span class="text-body-secondary">({{ reserva.area.tipo }})</span>
+        {% endif %}
+      </dd>
+
+      <dt class="col-3 col-md-2">Residente</dt>
+      <dd class="col-9 col-md-4">
+        {{ reserva.residente.usuario.username if reserva.residente and reserva.residente.usuario else '-' }}
+      </dd>
+
+      <dt class="col-3 col-md-2">Fecha</dt>
+      <dd class="col-9 col-md-4">{{ reserva.fecha }}</dd>
+
+      <dt class="col-3 col-md-2">Horario</dt>
+      <dd class="col-9 col-md-4">
+        {{ reserva.hora_inicio.strftime('%H:%M') }} – {{ reserva.hora_fin.strftime('%H:%M') }}
+      </dd>
+    </dl>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <div class="card h-100 shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">Check-in</h5>
+
+        {% if checkin %}
+          <p class="small text-body-secondary mb-1">
+            Por: {{ checkin.firma_nombre or (checkin.usuario.username if checkin.usuario) }} — {{ checkin.created_at }}
+          </p>
+
+          <ul class="small">
+            {% for it in ci.items %}
+              <li>{{ it.label }}: <b>{{ 'OK' if it.ok else 'No' }}</b></li>
+            {% endfor %}
+          </ul>
+
+          {% if ci.fotos %}
+            <div class="d-flex flex-wrap gap-2">
+              {% for f in ci.fotos %}
+                {# normaliza ruta: quita backslashes y 'static/' si viniera #}
+                {% set p = (f|replace('\\','/'))|replace('static/','') %}
+                <a href="{{ url_for('static', filename=p) }}" target="_blank" rel="noopener">
+                  <img
+                    src="{{ url_for('static', filename=p) }}"
+                    class="rounded border img-thumbnail"
+                    style="max-width:140px;max-height:140px;object-fit:cover"
+                    loading="lazy" decoding="async"
+                    alt="Foto check-in {{ loop.index }}">
+                </a>
+              {% endfor %}
+            </div>
+          {% endif %}
+
+          {% if checkin.comentarios %}
+            <p class="mt-2"><b>Comentarios:</b> {{ checkin.comentarios }}</p>
+          {% endif %}
+        {% else %}
+          <p class="text-body-secondary mb-0">Aún no registrado.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="card h-100 shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">Check-out</h5>
+
+        {% if checkout %}
+          <p class="small text-body-secondary mb-1">
+            Por: {{ checkout.firma_nombre or (checkout.usuario.username if checkout.usuario) }} — {{ checkout.created_at }}
+          </p>
+
+          <ul class="small">
+            {% for it in co.items %}
+              <li>{{ it.label }}: <b>{{ 'OK' if it.ok else 'No' }}</b></li>
+            {% endfor %}
+          </ul>
+
+          {% if co.fotos %}
+            <div class="d-flex flex-wrap gap-2">
+              {% for f in co.fotos %}
+                {% set p = (f|replace('\\','/'))|replace('static/','') %}
+                <a href="{{ url_for('static', filename=p) }}" target="_blank" rel="noopener">
+                  <img
+                    src="{{ url_for('static', filename=p) }}"
+                    class="rounded border img-thumbnail"
+                    style="max-width:140px;max-height:140px;object-fit:cover"
+                    loading="lazy" decoding="async"
+                    alt="Foto check-out {{ loop.index }}">
+                </a>
+              {% endfor %}
+            </div>
+          {% endif %}
+
+          {% if checkout.comentarios %}
+            <p class="mt-2"><b>Comentarios:</b> {{ checkout.comentarios }}</p>
+          {% endif %}
+        {% else %}
+          <p class="text-body-secondary mb-0">Aún no registrado.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if diffs %}
+  <div class="card shadow-sm mt-3">
+    <div class="card-body">
+      <h5 class="card-title">Diferencias detectadas</h5>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr><th>Ítem</th><th>Check-in</th><th>Check-out</th></tr>
+          </thead>
+          <tbody>
+            {% for d in diffs %}
+              <tr>
+                <td>{{ d.label }}</td>
+                <td>{{ 'OK' if d.checkin else 'No' }}</td>
+                <td>{{ 'OK' if d.checkout else 'No' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="text-body-secondary small mb-0">
+        Puedes abrir un ticket de incidencia desde aquí en una mejora futura.
+      </p>
+    </div>
+  </div>
+{% endif %}
+
+{% endblock %}

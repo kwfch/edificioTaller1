@@ -1,0 +1,173 @@
+<!-- /edificio_login/app/pago_mantenimiento/templates/pago_mantenimiento_modal_form.html -->
+{# Modal cobro (admin) #}
+<div class="modal fade" id="modalCobro" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" id="formCobro" action="">
+      <!-- ✅ CSRF token correctamente definido -->
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="id_residente" id="id_residente_input"/>
+
+      <div class="modal-content shadow">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title">💰 Realizar cobro de mantenimiento</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="modal-body">
+          <!-- 🔹 Mostrar monto de mantenimiento -->
+          <div class="alert alert-info d-flex align-items-center mb-3" role="alert">
+            <div>
+              <strong>Monto de mantenimiento: </strong>
+              $<span id="monto_mantenimiento_modal">—</span>
+            </div>
+          </div>
+
+          <!-- 🔹 Permitir al admin modificar el monto antes de crear el cobro -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Monto (USD)</label>
+            <input type="number" name="mantenimiento" id="mantenimiento_input" class="form-control" step="0.01" min="0" placeholder="0.00">
+            <div class="form-text">Si no rellenás este campo se usará el valor registrado en el departamento.</div>
+          </div>
+
+          <!-- 🔹 Fechas -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Fecha inicial</label>
+            <input type="date" name="fecha_inicial" class="form-control" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Fecha final</label>
+            <input type="date" name="fecha_final" class="form-control" required>
+          </div>
+
+          <!-- 🔹 Descripción -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Descripción</label>
+            <textarea name="descripcion" class="form-control" rows="2"></textarea>
+          </div>
+
+          <div class="form-text">
+            El monto se toma del mantenimiento registrado en el departamento del residente.
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cerrar</button>
+          <button class="btn btn-primary" type="submit">✅ Realizar cobro</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+{# Modal pago (residente) #}
+<div class="modal fade" id="modalPago" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" id="formPago" action="">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="id_pago" id="id_pago_input"/>
+
+      <div class="modal-content shadow">
+        <div class="modal-header bg-success text-white">
+          <h5 class="modal-title">💳 Realizar pago de mantenimiento</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        
+
+        <div class="modal-body text-center">
+
+        <!-- 🔹 Mostrar monto de mantenimiento -->
+          <div class="alert alert-info d-flex align-items-center justify-content-center mb-3" role="alert">
+            <div>
+              <strong>Monto de mantenimiento: </strong>
+              $<span id="monto_mantenimiento_pago_modal">—</span>
+            </div>
+          </div>
+          
+          <p class="mb-3">Escanea el QR para realizar tu pago o confirma directamente.</p>
+          <img src="{{ url_for('static', filename='uploads/qr.jpg') }}"
+               alt="QR de pago"
+               class="img-fluid rounded shadow-sm border p-2 mb-3"
+               style="max-width: 200px;">
+          <div class="alert alert-info small">
+            Al confirmar el pago, se marcará como <strong>“pagado”</strong> y podrás descargar tu recibo.
+          </div>
+        </div>
+
+        <div class="modal-footer justify-content-between">
+          <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cerrar</button>
+          <button class="btn btn-success" type="submit">✅ Confirmar pago</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+
+
+<script>
+document.addEventListener('show.bs.modal', function (ev) {
+  var target = ev.target;
+
+  if (target.id === 'modalCobro') {
+    var button = ev.relatedTarget;
+    var rid = button ? button.getAttribute('data-residente') : null;
+    var monto = button ? button.getAttribute('data-monto') : null;
+
+    // Asignar valores al formulario
+    document.getElementById('id_residente_input').value = rid;
+    document.getElementById('monto_mantenimiento_modal').textContent = monto || '—';
+    // colocar el valor en el input de mantenimiento para permitir edición
+    var inputMan = document.getElementById('mantenimiento_input');
+    if (inputMan) {
+      inputMan.value = (monto && monto !== '—') ? monto : '';
+    }
+
+    // Fijar action del form
+    if (rid) {
+      document.getElementById('formCobro').action = '/pago_mantenimiento/admin/residente/' + rid + '/cobrar';
+    }
+  }
+
+  if (target.id === 'modalPago') {
+    var button = ev.relatedTarget;
+    var pid = button ? button.getAttribute('data-pago') : null;
+    document.getElementById('id_pago_input').value = pid;
+    if (pid) {
+      document.getElementById('formPago').action = '/pago_mantenimiento/resident/pago/' + pid + '/realizar_pago';
+    }
+  }
+});
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var modalPago = document.getElementById('modalPago');
+
+  if (modalPago) {
+    modalPago.addEventListener('show.bs.modal', function (event) {
+      var button = event.relatedTarget;
+      var pid = button ? button.getAttribute('data-pago') : null;
+      var monto = button ? button.getAttribute('data-monto') : null;
+
+      var form = document.getElementById('formPago');
+      var input = document.getElementById('id_pago_input');
+      var montoSpan = document.getElementById('monto_mantenimiento_pago_modal');
+
+      if (pid && form && input) {
+        input.value = pid;
+        form.action = '/pago_mantenimiento/resident/pago/' + pid + '/realizar_pago';
+        console.log("✅ Form action asignado:", form.action);
+      } else {
+        console.error("❌ No se encontró el ID del pago o el formulario.");
+      }
+
+      // Mostrar el monto
+      if (montoSpan) {
+        montoSpan.textContent = monto || '—';
+      }
+    });
+  }
+});
+</script>

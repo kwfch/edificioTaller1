@@ -1,0 +1,84 @@
+<!-- /edificio-login/app/admin/templates/admin/reportes_financieros.html -->
+{% extends 'base.html' %}
+{% block title %}Reportes Financieros{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <h3 class="mb-3">Reportes Financieros</h3>
+  <p class="text-muted">Gráfico de ingresos (alquiler + mantenimiento) vs egresos (pagos a personal) — últimos 12 meses.</p>
+
+  <div class="card mb-3">
+    <div class="card-body text-center">
+      <img src="data:image/png;base64,{{ chart_data }}" alt="Gráfico ingresos vs egresos" class="img-fluid" />
+    </div>
+  </div>
+
+  <div class="mb-3">
+    <label class="form-label">Generar reporte (resumen)</label>
+    <div>
+      <a class="btn btn-outline-primary me-2" href="{{ url_for('pago_mantenimiento.admin_reportes_financieros_export', report='ingresos', month=request.args.get('month'), start_date=request.args.get('start_date'), end_date=request.args.get('end_date')) }}">Ingresos (PDF)</a>
+      <a class="btn btn-outline-primary me-2" href="{{ url_for('pago_mantenimiento.admin_reportes_financieros_export', report='egresos', month=request.args.get('month'), start_date=request.args.get('start_date'), end_date=request.args.get('end_date')) }}">Egresos (PDF)</a>
+      <a class="btn btn-primary" href="{{ url_for('pago_mantenimiento.admin_reportes_financieros_export', report='general', month=request.args.get('month'), start_date=request.args.get('start_date'), end_date=request.args.get('end_date')) }}">General (PDF)</a>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-md-6">
+      <div class="card mb-3">
+        <div class="card-body">
+          <h5>Total Ingresos</h5>
+          <p class="display-6">{{ "{:,.2f}".format(total_ingresos) }} Bs.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card mb-3">
+        <div class="card-body">
+          <h5>Total Egresos</h5>
+          <p class="display-6">{{ "{:,.2f}".format(total_egresos) }} Bs.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tarjeta para mostrar el total de Reservas obtenido por AJAX -->
+  <div class="row">
+    <div class="col-md-6">
+      <div class="card mb-3">
+        <div class="card-body">
+          <h5>Ingresos - Reservas (API)</h5>
+          <p id="reservas-total" class="display-6">Cargando...</p>
+          <p class="text-muted small">Este valor corresponde a la suma de <b>Area.costo</b> de todas las reservas con estado "confirmada".</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Llamada AJAX para obtener el total de reservas y mostrarlo en la tarjeta
+    (function(){
+      const el = document.getElementById('reservas-total');
+      if (!el) return;
+      // Construir URL usando la ruta del blueprint
+  const url = '{{ url_for("pago_mantenimiento.admin_reportes_financieros_reservas_total", confirmed_only=1) }}';
+      fetch(url, { credentials: 'same-origin' })
+        .then(r => r.json())
+        .then(j => {
+          console.log('reservas_total response:', j);
+          if (j && j.ok) {
+            el.textContent = (j.reservas_total || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + ' Bs.';
+          } else {
+            el.textContent = 'No disponible';
+            console.warn('Error obteniendo reservas_total', j);
+          }
+        })
+        .catch(err => {
+          console.error('Error llamando reservas_total:', err);
+          if (el) el.textContent = 'Error';
+        });
+    })();
+  </script>
+
+  <a class="btn btn-secondary mt-2" href="{{ url_for('pago_mantenimiento.admin_gestion_financiera') }}">Volver</a>
+</div>
+{% endblock %}

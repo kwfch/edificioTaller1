@@ -1,0 +1,13 @@
+<!-- /edificio-login/app/tecnico/templates/tecnico/base.html -->
+{% extends "base.html" %}
+{% block title %}Panel Técnico{% endblock %}
+
+{% block sidebar %}
+    {% include 'tecnico/_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    {% block tecnico_content %}{% endblock %}
+</div>
+{% endblock %}

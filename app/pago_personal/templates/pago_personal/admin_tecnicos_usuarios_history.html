@@ -1,0 +1,249 @@
+<!-- /edificio-login/app/pago_personal/templates/pago_personal/admin_tecnicos_usuarios_history.html -->
+{% extends "base.html" %}
+{% block title %}Historial de pagos - Usuarios{% endblock %}
+{% block content %}
+<div class="container">
+    <h3>Historial de pagos por usuario</h3>
+
+    <form method="get" id="histFilterFormUsers" class="row g-2 mb-3">
+        <div class="col-12 col-md-3">
+            <label class="form-label">Filtrar por rol</label>
+            <select id="filterRole" name="role_id" class="form-select">
+                <option value="">— Todos los roles —</option>
+                {% for r in roles %}
+                <option value="{{ r.id_rol }}" {% if selected_role and (selected_role|string) == (r.id_rol|string) %}selected{% endif %}>{{ r.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label">Filtrar por usuario</label>
+            <select id="filterUser" name="user_id" class="form-select">
+                <option value="">— Sin filtro —</option>
+                {% for u in usuarios %}
+                <option value="{{ u.id_usuario }}" data-role-ids="{{ (u.roles | map(attribute='id_rol') | list) | join('|') }}" {% if selected_user and (selected_user|string) == (u.id_usuario|string) %}selected{% endif %}>{{ u.username }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label">Filtrar por mes</label>
+            <select id="filterMonth" name="month" class="form-select">
+                <option value="">— Sin filtro —</option>
+                {% if selected_month %}
+                <option selected value="{{ selected_month }}">{{ selected_month }}</option>
+                {% endif %}
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label">Rango de fechas</label>
+            <input type="text" id="dateRangePickerUsers" class="form-control" placeholder="Seleccionar rango">
+            <input type="hidden" name="start_date" id="filterStart" value="{{ selected_start or '' }}">
+            <input type="hidden" name="end_date" id="filterEnd" value="{{ selected_end or '' }}">
+        </div>
+        <div class="col-12 col-md-3 d-flex align-items-end">
+            <div>
+                <button type="button" id="generateReportBtn" class="btn btn-primary">Generar reporte (PDF)</button>
+            </div>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Fecha (pagado/creado)</th>
+                    <th>Usuario</th>
+                    <th>Correo</th>
+                    <th>Concepto</th>
+                    <th>Monto</th>
+                    <th>Estado</th>
+                    <th class="text-end">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in history %}
+                {% set p = row.pago %}
+                {% set u = row.usuario %}
+                <tr>
+                    <td>
+                        {% if p.pagado_en %}
+                        {{ p.pagado_en.strftime('%Y-%m-%d %H:%M') }}
+                        {% else %}
+                        {{ p.creado_en.strftime('%Y-%m-%d %H:%M') if p.creado_en else '-' }}
+                        {% endif %}
+                    </td>
+                    <td>{{ u.username if u else ('#' ~ p.id_usuario) }}</td>
+                    <td>{{ u.correo if u else '-' }}</td>
+                    <td>{{ p.concepto or '-' }}</td>
+                    <td>{{ '%.2f' % (p.monto_personal or 0) }} Bs.</td>
+                    <td>
+                        {% if p.estado == 'pagado' %}
+                        <span class="badge bg-success">Pagado</span>
+                        {% elif p.estado == 'pendiente' %}
+                        <span class="badge bg-warning text-dark">Pendiente</span>
+                        {% elif p.estado == 'moroso' %}
+                        <span class="badge bg-danger">Moroso</span>
+                        {% else %}
+                        <span class="badge bg-secondary">{{ p.estado }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if p.recibo_pdf %}
+                        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('pago_personal.admin_pago_download', id_pago=p.id_pago) }}">Descargar recibo</a>
+                        {% else %}
+                        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('pago_personal.admin_pago_download', id_pago=p.id_pago) }}">Generar/Descargar</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- flatpickr assets (CDN) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('histFilterFormUsers');
+    if (!form) return;
+    const roleSelect = form.querySelector('#filterRole');
+    const userSelect = form.querySelector('#filterUser');
+    const monthSelect = form.querySelector('#filterMonth');
+    const fechaInicio = form.querySelector('#filterStart');
+    const fechaFinal = form.querySelector('#filterEnd');
+    const dateRangeInput = document.getElementById('dateRangePickerUsers');
+
+    const submit = () => { try { form.submit(); } catch (e) {
+        const params = new URLSearchParams();
+        if (roleSelect && roleSelect.value) params.set('role_id', roleSelect.value);
+        if (userSelect && userSelect.value) params.set('user_id', userSelect.value);
+        if (monthSelect && monthSelect.value) params.set('month', monthSelect.value);
+        if (fechaInicio && fechaInicio.value) params.set('start_date', fechaInicio.value);
+        if (fechaFinal && fechaFinal.value) params.set('end_date', fechaFinal.value);
+        window.location = form.action + (params.toString() ? ('?' + params.toString()) : '');
+    }};
+
+    // generar reporte PDF usando los mismos filtros — abre en nueva pestaña
+    const reportBtn = document.getElementById('generateReportBtn');
+    if (reportBtn) {
+        reportBtn.addEventListener('click', (ev) => {
+            const params = new URLSearchParams();
+            if (roleSelect && roleSelect.value) params.set('role_id', roleSelect.value);
+            if (userSelect && userSelect.value) params.set('user_id', userSelect.value);
+            if (monthSelect && monthSelect.value) params.set('month', monthSelect.value);
+            if (fechaInicio && fechaInicio.value) params.set('start_date', fechaInicio.value);
+            if (fechaFinal && fechaFinal.value) params.set('end_date', fechaFinal.value);
+            const url = '/pago_personal/admin/usuarios/history/report' + (params.toString() ? ('?' + params.toString()) : '');
+            window.open(url, '_blank');
+        });
+    }
+
+    // filter users by role (client-side for UX)
+    function filterUserOptionsByRole() {
+        const selRole = roleSelect ? roleSelect.value : '';
+        Array.from(userSelect.options).forEach(opt => {
+            if (!selRole) { opt.hidden = false; return; }
+            const roles = (opt.getAttribute('data-role-ids') || '').split('|').filter(Boolean);
+            opt.hidden = !roles.includes(selRole);
+        });
+        if (userSelect.value) {
+            const curOpt = userSelect.selectedOptions[0];
+            if (curOpt && curOpt.hidden) userSelect.value = '';
+        }
+    }
+
+    if (roleSelect) roleSelect.addEventListener('change', () => { filterUserOptionsByRole(); submit(); });
+    if (userSelect) userSelect.addEventListener('change', () => { submit(); });
+
+    // flatpickr initialization (range)
+    let fp = null;
+    if (dateRangeInput && typeof flatpickr !== 'undefined') {
+        const defaultDates = [];
+        if (fechaInicio && fechaInicio.value) defaultDates.push(fechaInicio.value);
+        if (fechaFinal && fechaFinal.value) defaultDates.push(fechaFinal.value);
+        fp = flatpickr(dateRangeInput, {
+            mode: 'range',
+            dateFormat: 'Y-m-d',
+            defaultDate: defaultDates.length ? defaultDates : undefined,
+            onClose: function(selectedDates, dateStr, instance) {
+                if (selectedDates.length === 2) {
+                    fechaInicio.value = instance.formatDate(selectedDates[0], 'Y-m-d');
+                    fechaFinal.value = instance.formatDate(selectedDates[1], 'Y-m-d');
+                    // mostrar rango en el input visible
+                    try { dateRangeInput.value = fechaInicio.value + ' — ' + fechaFinal.value; } catch (err) {}
+                } else if (selectedDates.length === 1) {
+                    fechaInicio.value = instance.formatDate(selectedDates[0], 'Y-m-d');
+                    fechaFinal.value = '';
+                    try { dateRangeInput.value = fechaInicio.value; } catch (err) {}
+                } else {
+                    fechaInicio.value = '';
+                    fechaFinal.value = '';
+                    try { dateRangeInput.value = ''; } catch (err) {}
+                }
+                // limpiar select mes si se seleccionó fecha/rango
+                if (monthSelect) monthSelect.value = '';
+                submit();
+            }
+        });
+    }
+
+    if (monthSelect) monthSelect.addEventListener('change', (ev) => {
+        if (fechaInicio) fechaInicio.value = '';
+        if (fechaFinal) fechaFinal.value = '';
+        if (dateRangeInput) dateRangeInput.value = '';
+        if (fp && typeof fp.clear === 'function') {
+            try { fp.clear(); } catch (e) { }
+        }
+        submit();
+    });
+
+    // initial filter of users
+    filterUserOptionsByRole();
+
+    // poblar select de meses (últimos 18 meses) y seleccionar el mes si viene del servidor
+    (function populateMonths() {
+        if (!monthSelect) return;
+        const now = new Date();
+        const year = now.getFullYear();
+        // conservar placeholder
+        const placeholder = monthSelect.querySelector('option[value=""]');
+        monthSelect.innerHTML = '';
+        if (placeholder) monthSelect.appendChild(placeholder);
+        const monthNames = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+        for (let m = 0; m < 12; m++) {
+            const yyyy = year;
+            const mm = String(m + 1).padStart(2, '0');
+            const val = `${yyyy}-${mm}`;
+            const opt = document.createElement('option');
+            opt.value = val;
+            // mostrar solo el nombre del mes en español (ej. 'enero')
+            opt.textContent = `${monthNames[m]}`;
+            monthSelect.appendChild(opt);
+        }
+        // si el servidor pasó selected_month, marcar el mes correspondiente (comparando MM)
+        const sel = '{{ selected_month or "" }}';
+        if (sel) {
+            const parts = sel.split('-');
+            if (parts.length === 2) {
+                const selMM = parts[1];
+                // buscar primera opción cuyo value termina con -MM
+                for (const opt of monthSelect.options) {
+                    if (opt.value.endsWith('-' + selMM)) { monthSelect.value = opt.value; break; }
+                }
+            }
+        }
+
+        // si el servidor ya pasó start/end, mostrarlo en el input visible
+        const s = '{{ selected_start or "" }}';
+        const e = '{{ selected_end or "" }}';
+        if (s && e) {
+            try { dateRangeInput.value = s + ' — ' + e; } catch (err) {}
+        } else if (s) {
+            try { dateRangeInput.value = s; } catch (err) {}
+        }
+    })();
+});
+</script>
+{% endblock %}

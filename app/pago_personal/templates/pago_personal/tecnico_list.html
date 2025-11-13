@@ -1,0 +1,61 @@
+<!-- /edificio-login/app/pago_personal/templates/pago_personal/tecnico_list.html -->
+{% extends 'tecnico/base.html' %}
+{% block tecnico_content %}
+<h2 class="mb-4">Cobros de Servicio — Mis cobros</h2>
+
+<div class="mb-3">
+  <!-- Botón para abrir modal de "Realizar cobro" -->
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCobro">Realizar cobro de servicio</button>
+</div>
+
+<table class="table table-sm">
+  <thead>
+    <tr>
+      <th>ID</th><th>Usuario</th><th>Especialidad</th><th>Monto</th><th>Periodo</th><th>Estado</th><th>Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in pagos %}
+    <tr>
+      <td>{{ p.id_pago }}</td>
+      <td>{{ p.usuario.username if p.usuario else p.id_usuario }}</td>
+      <td>{{ p.especialidad }}</td>
+      <td>{{ '%.2f'|format(p.monto_personal) }}</td>
+      <td>{{ p.fecha_inicial or '-' }} — {{ p.fecha_final or '-' }}</td>
+      <!-- <td>{{ p.estado }}</td> -->
+      <td>
+            {% if p.estado == 'moroso' %}
+            <span class="badge bg-danger">Moroso</span>
+            {% elif p.estado == 'cancelado' %}
+            <span class="badge bg-secondary">Cancelado</span>
+            {% elif p.estado == 'pagado' %}
+            <span class="badge bg-success">Pagado</span>
+            {% elif p.estado == 'pendiente' %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% else %}
+            <span class="badge bg-light text-dark">{{ p.estado }}</span>
+            {% endif %}
+        </td>
+      <td>
+        {% if p.estado == 'pagado' %}
+          <a href="{{ url_for('pago_personal.tecnico_pago_download', id_pago=p.id_pago) }}" class="btn btn-sm btn-success">Descargar recibo</a>
+        {% else %}
+          <form method="post" action="/pago_personal/tecnico/pagos/{{ p.id_pago }}/cancelar" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-danger">Cancelar</button>
+          </form>
+          <form method="post" action="/pago_personal/tecnico/pagos/{{ p.id_pago }}/moroso" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-warning">Declarar moroso</button>
+          </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<!-- Modal: formulario Cobro -->
+{% include 'pago_personal/tecnico_modal_form.html' %}
+
+{% endblock %}

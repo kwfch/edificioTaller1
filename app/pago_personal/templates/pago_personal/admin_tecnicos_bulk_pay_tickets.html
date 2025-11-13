@@ -1,0 +1,61 @@
+<!-- /edificio-login/app/pago_personal/templates/pago_personal/admin_tecnicos_bulk_pay_tickets.html -->
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h3>Confirmar pago por tickets</h3>
+  <div class="card mb-3">
+    <div class="card-body">
+      <h5 class="card-title">Tickets seleccionados</h5>
+  <form method="post" action="/pago_personal/admin/tecnicos/pay_execute_tickets">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="table-responsive">
+          <table class="table table-sm">
+            <thead>
+              <tr>
+                <th>Técnico</th>
+                <th>Usuario técnico</th>
+                <th># Tickets</th>
+                <th>Total</th>
+                <th>Detalle</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for group in pagables %}
+                <tr>
+                  <td>{{ group.usuario.username if group.usuario else '-' }}</td>
+                  <td>{{ group.usuario.correo if group.usuario and group.usuario.correo else '-' }}</td>
+                  <td>{{ group.tickets | length }}</td>
+                  <td>{{ '{:.2f}'.format(group.total) }} Bs.</td>
+                  <td>
+                    <ul class="mb-0 small">
+                      {% for t in group.tickets %}
+                        <li>#{{ t.id_ticket }} - {{ t.titulo }} - {{ '{:.2f}'.format(t.costo) }} Bs.</li>
+                      {% endfor %}
+                    </ul>
+                  </td>
+                </tr>
+                {% for t in group.tickets %}
+                  <input type="hidden" name="ticket_ids" value="{{ t.id_ticket }}">
+                {% endfor %}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if no_pagables %}
+          <div class="alert alert-warning">Tickets sin costo (no se pagarán):
+            <ul>
+              {% for t in no_pagables %}
+                <li>#{{ t.id_ticket }} - {{ t.titulo }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+        <div class="d-flex justify-content-between">
+          <a href="/pago_personal/admin/tecnicos" class="btn btn-secondary">Volver</a>
+          <button type="submit" class="btn btn-primary">Confirmar pago agregado por técnico</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

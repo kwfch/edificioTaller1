@@ -1,0 +1,107 @@
+{
+  "18": [
+    {
+      "old": "resuelto",
+      "new": "resuelto",
+      "by_id": 14,
+      "by_username": "serna",
+      "ts": "2025-11-02T21:41:02Z"
+    },
+    {
+      "old": "costo_no_registrado",
+      "new": "costo_registrado:50",
+      "by_id": 14,
+      "by_username": "serna",
+      "ts": "2025-11-02T21:41:11Z"
+    }
+  ],
+  "11": [
+    {
+      "old": "costo_no_registrado",
+      "new": "costo_registrado:50",
+      "by_id": 14,
+      "by_username": "serna",
+      "ts": "2025-11-02T21:41:14Z"
+    },
+    {
+      "old": "abierto",
+      "new": "resuelto",
+      "by_id": 14,
+      "by_username": "serna",
+      "ts": "2025-11-02T22:28:29Z"
+    }
+  ],
+  "10": [
+    {
+      "old": "costo_no_registrado",
+      "new": "costo_registrado:40",
+      "by_id": 14,
+      "by_username": "serna",
+      "ts": "2025-11-02T21:41:19Z"
+    }
+  ],
+  "9": [
+    {
+      "old": "costo_no_registrado",
+      "new": "costo_registrado:30",
+      "by_id": 14,
+      "by_username": "serna",
+      "ts": "2025-11-02T21:41:25Z"
+    }
+  ],
+  "19": [
+    {
+      "old": "abierto",
+      "new": "resuelto",
+      "by_id": 1,
+      "by_username": "admin1",
+      "ts": "2025-11-02T22:48:14Z"
+    }
+  ],
+  "23": [
+    {
+      "old": "cerrado",
+      "new": "resuelto",
+      "by_id": 1,
+      "by_username": "admin1",
+      "ts": "2025-11-02T22:51:27Z"
+    },
+    {
+      "old": "resuelto",
+      "new": "en_proceso",
+      "by_id": 1,
+      "by_username": "admin1",
+      "ts": "2025-11-03T21:24:13Z"
+    },
+    {
+      "old": "costo_no_registrado",
+      "new": "costo_registrado:750",
+      "by_id": 14,
+      "by_username": "serna",
+      "ts": "2025-11-03T21:24:36Z"
+    }
+  ],
+  "21": [
+    {
+      "old": "abierto",
+      "new": "en_proceso",
+      "by_id": 1,
+      "by_username": "admin1",
+      "ts": "2025-11-03T20:11:54Z"
+    },
+    {
+      "old": "costo_no_registrado",
+      "new": "costo_registrado:999",
+      "by_id": 14,
+      "by_username": "serna",
+      "ts": "2025-11-03T20:12:30Z"
+    },
+    {
+      "old": "en_proceso",
+      "new": "resuelto",
+      "by_id": 14,
+      "by_username": "serna",
+      "ts": "2025-11-03T20:12:33Z"
+    }
+  ]
+}

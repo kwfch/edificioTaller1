@@ -1,0 +1,194 @@
+<!-- /edificio_login/app/pago_mantenimiento/templates/pago_mantenimiento_historial.html -->
+{% extends "base.html" %}
+{% block title %}Historial pagos mantenimiento{% endblock %}
+{% block content %}
+<div class="container">
+    <h3>Historial de pagos — Mantenimiento</h3>
+    <div class="mb-2 text-end">
+        <button id="exportPdfBtn" class="btn btn-outline-primary btn-sm">Exportar PDF</button>
+    </div>
+
+    <form method="get" id="histFilterForm" class="row g-2 mb-3">
+        <div class="col-12 col-md-3">
+            <label class="form-label">Filtrar por estado</label>
+            <select name="estado" class="form-select">
+                <option value="">— Sin filtro —</option>
+                <option value="pendiente" {% if selected_estado == 'pendiente' %}selected{% endif %}>Pendiente</option>
+                <option value="verificando" {% if selected_estado == 'verificando' %}selected{% endif %}>Verificando</option>
+                <option value="pagado" {% if selected_estado == 'pagado' %}selected{% endif %}>Pagado</option>
+                <option value="moroso" {% if selected_estado == 'moroso' %}selected{% endif %}>Moroso</option>
+                <option value="cancelado" {% if selected_estado == 'cancelado' %}selected{% endif %}>Cancelado</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label">Filtrar por departamento</label>
+            <select name="departamento" class="form-select">
+                <option value="">— Todos —</option>
+                {% for d in departamentos %}
+                <option value="{{ d.id_departamento }}" {% if selected_departamento and (selected_departamento|int) == d.id_departamento %}selected{% endif %}>{{ d.numero }}{% if d.edificio %} ({{ d.edificio.nombre }}){% endif %}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label">Filtrar por mes</label>
+            <select name="mes" class="form-select">
+                <option value="">— Sin filtro —</option>
+                {% if meses %}
+                    {% for m in meses %}
+                    <option value="{{ m.value }}" {% if selected_mes == m.value %}selected{% endif %}>{{ m.label }}</option>
+                    {% endfor %}
+                {% endif %}
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label">Rango de fechas</label>
+            <!-- Un único selector de rango; almacenamos valores reales en inputs ocultos fecha_inicio/fecha_final -->
+            <input type="text" id="dateRangePicker" class="form-control" placeholder="Seleccionar rango">
+            <input type="hidden" name="fecha_inicio" value="{{ selected_fecha_inicio or '' }}">
+            <input type="hidden" name="fecha_final" value="{{ selected_fecha_final or '' }}">
+        </div>
+    </form>
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Residente</th>
+                <th>Departamento</th>
+                <th>Periodo</th>
+                <th>Monto</th>
+                <th>Estado</th>
+                <th>Creado en</th>
+                <th>Pagado en</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in pagos %}
+            <tr>
+                <td>{{ p.id_pago }}</td>
+                <td>{{ p.residente.usuario.username if p.residente and p.residente.usuario else '-' }}</td>
+                <td>{{ p.id_departamento }}</td>
+                <td>{{ p.fecha_inicial }} — {{ p.fecha_final }}</td>
+                <td>{{ '%.2f' % (p.monto_mantenimiento or 0) }}</td>
+                <td>
+                    {% if p.estado == 'moroso' %}
+                    <span class="badge bg-danger">Moroso</span>
+                    {% elif p.estado == 'cancelado' %}
+                    <span class="badge bg-secondary">Cancelado</span>
+                    {% elif p.estado == 'pagado' %}
+                    <span class="badge bg-success">Pagado</span>
+                    {% elif p.estado == 'pendiente' %}
+                    <span class="badge bg-warning text-dark">Pendiente</span>
+                    {% elif p.estado == 'verificando' %}
+                    <span class="badge bg-info text-dark">Verificando</span>
+                    {% else %}
+                    <span class="badge bg-light text-dark">{{ p.estado }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ p.creado_en }}</td>
+                <td>{{ p.pagado_en or '-' }}</td>
+                <td>
+                    {% if p.estado == 'verificando' %}
+                    <form method="post" action="{{ url_for('pago_mantenimiento.admin_confirmar_pago', id_pago=p.id_pago) }}" style="display:inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-sm btn-success">Confirmar</button>
+                    </form>
+                    {% endif %}
+                    {% if p.estado == 'pagado' %}
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('pago_mantenimiento.download_recibo', id_pago=p.id_pago) }}">Recibo</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- flatpickr para selector de rango (se carga sólo aquí via CDN) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('histFilterForm');
+    if (!form) return;
+    const estado = form.querySelector('select[name="estado"]');
+    const departamento = form.querySelector('select[name="departamento"]');
+    const mes = form.querySelector('input[name="mes"]');
+    const fechaInicio = form.querySelector('input[name="fecha_inicio"]');
+    const fechaFinal = form.querySelector('input[name="fecha_final"]');
+    const submit = () => { try { form.submit(); } catch (e) {
+        const params = new URLSearchParams();
+        if (estado && estado.value) params.set('estado', estado.value);
+        if (departamento && departamento.value) params.set('departamento', departamento.value);
+        // mes puede ser <select> (name=mes) o input[type=month]
+        const mesEl = form.querySelector('[name="mes"]');
+        if (mesEl && mesEl.value) params.set('mes', mesEl.value);
+        if (fechaInicio && fechaInicio.value) params.set('fecha_inicio', fechaInicio.value);
+        if (fechaFinal && fechaFinal.value) params.set('fecha_final', fechaFinal.value);
+        window.location = form.action + (params.toString() ? ('?' + params.toString()) : '');
+    }};
+    if (estado) estado.addEventListener('change', submit);
+    if (departamento) departamento.addEventListener('change', submit);
+    // escuchar cambio en select[name=mes]
+    const mesSel = form.querySelector('select[name="mes"]');
+    if (mesSel) mesSel.addEventListener('change', submit);
+
+    // Inicializar flatpickr en el input visible de rango
+    let fp = null;
+    const dateRangeInput = document.getElementById('dateRangePicker');
+    if (dateRangeInput && typeof flatpickr !== 'undefined') {
+        const defaultDates = [];
+        if (fechaInicio && fechaInicio.value) defaultDates.push(fechaInicio.value);
+        if (fechaFinal && fechaFinal.value) defaultDates.push(fechaFinal.value);
+        fp = flatpickr(dateRangeInput, {
+            mode: 'range',
+            dateFormat: 'Y-m-d',
+            defaultDate: defaultDates.length ? defaultDates : undefined,
+            onClose: function(selectedDates, dateStr, instance) {
+                // actualizar inputs ocultos según selección
+                if (selectedDates.length === 2) {
+                    fechaInicio.value = instance.formatDate(selectedDates[0], 'Y-m-d');
+                    fechaFinal.value = instance.formatDate(selectedDates[1], 'Y-m-d');
+                } else if (selectedDates.length === 1) {
+                    fechaInicio.value = instance.formatDate(selectedDates[0], 'Y-m-d');
+                    fechaFinal.value = '';
+                } else {
+                    fechaInicio.value = '';
+                    fechaFinal.value = '';
+                }
+                // si se seleccionó un rango o una fecha, limpiar el filtro de mes
+                const mesSelect = form.querySelector('select[name="mes"]');
+                if (mesSelect) {
+                    mesSelect.value = ''; // '— Sin filtro —'
+                }
+                // aplicar filtro automáticamente
+                submit();
+            }
+        });
+    }
+
+    // exportar PDF con los filtros actuales
+    const exportBtn = document.getElementById('exportPdfBtn');
+    if (exportBtn) {
+        exportBtn.addEventListener('click', () => {
+            const base = "{{ url_for('pago_mantenimiento.admin_historial_export_pdf') }}";
+            window.location = base + window.location.search;
+        });
+    }
+    // Si se selecciona un mes, limpiar el rango de fechas (inputs y calendario) antes de submit
+    if (mesSel) mesSel.addEventListener('change', (ev) => {
+        if (fechaInicio) fechaInicio.value = '';
+        if (fechaFinal) fechaFinal.value = '';
+        // limpiar el input visible del picker
+        if (dateRangeInput) dateRangeInput.value = '';
+        // limpiar instancia flatpickr si existe
+        if (fp && typeof fp.clear === 'function') {
+            try { fp.clear(); } catch (e) { /* noop */ }
+        }
+        submit();
+    });
+});
+</script>
+{% endblock %}

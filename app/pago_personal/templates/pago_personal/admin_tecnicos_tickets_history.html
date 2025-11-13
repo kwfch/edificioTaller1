@@ -1,0 +1,201 @@
+<!-- /edificio-login/app/pago_personal/templates/pago_personal/admin_tecnicos_tickets_history.html -->
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h3>Historial de pagos por tickets</h3>
+  <div class="card mb-3">
+    <div class="card-body">
+      <form id="ticketsHistFilterForm" method="get" class="row g-2 mb-3">
+        <div class="col-12 col-md-3">
+          <label class="form-label">Filtrar por rol</label>
+          <select id="ticketsFilterRole" name="role_id" class="form-select">
+            <option value="">— Todos los roles —</option>
+            {% for r in roles %}
+            <option value="{{ r.id_rol }}" {% if selected_role and (selected_role|string) == (r.id_rol|string) %}selected{% endif %}>{{ r.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label">Filtrar por usuario</label>
+          <select id="ticketsFilterUser" name="user_id" class="form-select">
+            <option value="">— Sin filtro —</option>
+            {% for u in usuarios %}
+            <option value="{{ u.id_usuario }}" data-role-ids="{{ (u.roles | map(attribute='id_rol') | list) | join('|') }}" {% if selected_user and (selected_user|string) == (u.id_usuario|string) %}selected{% endif %}>{{ u.username }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label">Filtrar por mes</label>
+          <select id="ticketsFilterMonth" name="month" class="form-select">
+            <option value="">— Sin filtro —</option>
+            {% if selected_month %}
+            <option selected value="{{ selected_month }}">{{ selected_month }}</option>
+            {% endif %}
+          </select>
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label">Rango de fechas</label>
+          <input type="text" id="ticketsDateRange" class="form-control" placeholder="Seleccionar rango">
+          <input type="hidden" name="start_date" id="ticketsFilterStart" value="{{ selected_start or '' }}">
+          <input type="hidden" name="end_date" id="ticketsFilterEnd" value="{{ selected_end or '' }}">
+        </div>
+      </form>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th>ID Pago</th>
+              <th>Beneficiario</th>
+              <th>Monto</th>
+              <th>Fecha pagado</th>
+              <th>Concepto</th>
+              <th>Tickets</th>
+              <th>Recibo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in history %}
+              {% set p = item.pago %}
+              <tr>
+                <td>#{{ p.id_pago }}</td>
+                <td>{{ p.usuario.username if p.usuario else '-' }}</td>
+                <td>{{ '{:.2f}'.format(p.monto_personal) }} Bs.</td>
+                <td>{{ p.pagado_en.strftime('%Y-%m-%d %H:%M') if p.pagado_en else (p.creado_en.strftime('%Y-%m-%d %H:%M') if p.creado_en else '-') }}</td>
+                <td>{{ p.concepto or '-' }}</td>
+                <td>
+                  {% if item.tickets %}
+                    <ul class="mb-0 small">
+                      {% for t in item.tickets %}
+                        <li>#{{ t.id_ticket }} - {{ t.titulo }} - {{ '{:.2f}'.format(t.costo) }} Bs. - {{ t.estado }}</li>
+                      {% endfor %}
+                    </ul>
+                  {% elif item.ticket_ids %}
+                    <small class="text-muted">IDs: {{ item.ticket_ids | join(', ') }}</small>
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+                <td>
+                  {% if p.recibo_pdf and (p.recibo_pdf | length) > 0 %}
+                      {% if current_user.is_authenticated and current_user.has_role('Administrador') %}
+                        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('pago_personal.admin_pago_download', id_pago=p.id_pago) }}">Descargar</a>
+                      {% else %}
+                        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('pago_personal.tecnico_pago_download', id_pago=p.id_pago) }}">Descargar</a>
+                      {% endif %}
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+  <a href="/pago_personal/admin/tecnicos" class="btn btn-secondary mt-3">Volver</a>
+  <a id="generateTicketsReportBtn" href="/pago_personal/admin/tecnicos/tickets_history/report" target="_blank" class="btn btn-primary mt-3 ms-2">Generar reporte (PDF)</a>
+    </div>
+  </div>
+</div>
+<!-- flatpickr -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.getElementById('ticketsHistFilterForm');
+  if (!form) return;
+  const roleSelect = document.getElementById('ticketsFilterRole');
+  const userSelect = document.getElementById('ticketsFilterUser');
+  const monthSelect = document.getElementById('ticketsFilterMonth');
+  const startInput = document.getElementById('ticketsFilterStart');
+  const endInput = document.getElementById('ticketsFilterEnd');
+  const rangeInput = document.getElementById('ticketsDateRange');
+  const reportBtn = document.getElementById('generateTicketsReportBtn');
+
+  function submitForm() {
+    try { form.submit(); } catch (e) {
+      const params = new URLSearchParams();
+      if (roleSelect && roleSelect.value) params.set('role_id', roleSelect.value);
+      if (userSelect && userSelect.value) params.set('user_id', userSelect.value);
+      if (monthSelect && monthSelect.value) params.set('month', monthSelect.value);
+      if (startInput && startInput.value) params.set('start_date', startInput.value);
+      if (endInput && endInput.value) params.set('end_date', endInput.value);
+      window.location = form.action + (params.toString() ? ('?' + params.toString()) : '');
+    }
+  }
+
+  function filterUserOptionsByRole() {
+    if (!roleSelect || !userSelect) return;
+    const sel = roleSelect.value;
+    Array.from(userSelect.options).forEach(opt => {
+      if (!sel) { opt.hidden = false; return; }
+      const roles = (opt.getAttribute('data-role-ids') || '').split('|').filter(Boolean);
+      opt.hidden = !roles.includes(sel);
+    });
+    if (userSelect.value) {
+      const curOpt = userSelect.selectedOptions[0];
+      if (curOpt && curOpt.hidden) userSelect.value = '';
+    }
+  }
+
+  if (roleSelect) roleSelect.addEventListener('change', () => { filterUserOptionsByRole(); submitForm(); });
+  if (userSelect) userSelect.addEventListener('change', () => { submitForm(); });
+  if (monthSelect) monthSelect.addEventListener('change', () => { if (startInput) startInput.value = ''; if (endInput) endInput.value = ''; if (rangeInput) rangeInput.value = ''; submitForm(); });
+
+  // init months (últimos 12 meses)
+  (function populateMonths(){
+    if (!monthSelect) return;
+    const now = new Date();
+    const monthNames = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    const placeholder = monthSelect.querySelector('option[value=""]');
+    monthSelect.innerHTML = '';
+    if (placeholder) monthSelect.appendChild(placeholder);
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(); d.setMonth(d.getMonth() - i);
+      const y = d.getFullYear(); const m = String(d.getMonth() + 1).padStart(2,'0');
+      const val = `${y}-${m}`;
+      const opt = document.createElement('option'); opt.value = val; opt.textContent = `${monthNames[d.getMonth()]} ${y}`;
+      monthSelect.appendChild(opt);
+    }
+    const sel = '{{ selected_month or "" }}'; if (sel) { try { monthSelect.value = sel; } catch(e){} }
+    const s = '{{ selected_start or "" }}'; const e = '{{ selected_end or "" }}'; if (s && e) { try { rangeInput.value = s + ' — ' + e; } catch(e){} } else if (s) { try { rangeInput.value = s; } catch(e){} }
+  })();
+
+  // flatpickr
+  if (rangeInput && typeof flatpickr !== 'undefined') {
+    const defaultDates = [];
+    if (startInput && startInput.value) defaultDates.push(startInput.value);
+    if (endInput && endInput.value) defaultDates.push(endInput.value);
+    flatpickr(rangeInput, {
+      mode: 'range', dateFormat: 'Y-m-d', defaultDate: defaultDates.length ? defaultDates : undefined,
+      onClose: function(selectedDates, dateStr, instance) {
+        if (selectedDates.length === 2) {
+          if (startInput) startInput.value = instance.formatDate(selectedDates[0], 'Y-m-d');
+          if (endInput) endInput.value = instance.formatDate(selectedDates[1], 'Y-m-d');
+          try { rangeInput.value = startInput.value + ' — ' + endInput.value; } catch(e){}
+        } else if (selectedDates.length === 1) {
+          if (startInput) startInput.value = instance.formatDate(selectedDates[0], 'Y-m-d'); if (endInput) endInput.value = '';
+        } else { if (startInput) startInput.value = ''; if (endInput) endInput.value = ''; }
+        if (monthSelect) monthSelect.value = '';
+        submitForm();
+      }
+    });
+  }
+
+  if (reportBtn) {
+    reportBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      const params = new URLSearchParams();
+      if (roleSelect && roleSelect.value) params.set('role_id', roleSelect.value);
+      if (userSelect && userSelect.value) params.set('user_id', userSelect.value);
+      if (monthSelect && monthSelect.value) params.set('month', monthSelect.value);
+      if (startInput && startInput.value) params.set('start_date', startInput.value);
+      if (endInput && endInput.value) params.set('end_date', endInput.value);
+  const url = '/pago_personal/admin/tecnicos/tickets_history/report' + (params.toString() ? ('?' + params.toString()) : '');
+      window.open(url, '_blank');
+    });
+  }
+
+  filterUserOptionsByRole();
+});
+</script>
+{% endblock %}

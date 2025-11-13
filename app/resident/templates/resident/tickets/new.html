@@ -1,0 +1,89 @@
+<!-- /edificio-login/app/residen/templates/resident/tickets/new.html -->
+{% extends "base.html" %}
+{% block title %}Nuevo ticket{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h5 mb-0">Crear ticket de incidencia</h1>
+  <a href="{{ url_for('resident.dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <!-- Añade enctype para archivos -->
+    <form method="post" class="needs-validation" novalidate enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="row g-3">
+        <div class="col-12 col-md-6">
+          <label class="form-label">Ubicacion</label>
+          <select name="id_activo" class="form-select" required>
+            <option value="" selected disabled>Selecciona la ubicación…</option>
+            {% for a in activos %}
+              <option value="{{ a.id_activo }}">{{ a.nombre }} ({{ a.ubicacion or 's/ubicación' }})</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">Si no ves el activo, contacta a administración.</div>
+          <div class="invalid-feedback">Selecciona un activo.</div>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <label class="form-label">Prioridad</label>
+          <select name="prioridad" class="form-select" required>
+            <option value="baja">Baja</option>
+            <option value="media" selected>Media</option>
+            <option value="alta">Alta</option>
+            <option value="critica">Crítica</option>
+          </select>
+          <div class="form-text">El administrador puede ajustarla si lo considera necesario.</div>
+          <div class="invalid-feedback">Selecciona una prioridad.</div>
+        </div>
+
+        <div class="col-12">
+          <label class="form-label">Título</label>
+          <input name="titulo" class="form-control" maxlength="120" required placeholder="Ej: Fuga de agua en baño del 3B">
+          <div class="invalid-feedback">Ingresa un título.</div>
+        </div>
+
+        <div class="col-12">
+          <label class="form-label">Descripción</label>
+          <textarea name="descripcion" class="form-control" rows="5" required
+                    placeholder="Describe el problema, ubicación exacta, cuándo ocurrió, etc."></textarea>
+          <div class="invalid-feedback">Describe la incidencia.</div>
+        </div>
+
+        <div class="col-12">
+          <label class="form-label">Fotos (máx. 4)</label>
+          <input class="form-control" type="file" name="fotos" accept="image/*" multiple>
+          <div class="form-text">Sube evidencias del problema.</div>
+        </div>
+      </div>
+
+      <ul class="small text-body-secondary mt-3 mb-2">
+        <li><b>Prioridad</b> y <b>Estado</b> los define administración.</li>
+        <li>Se registrará tu identidad (residente) y la fecha/hora.</li>
+      </ul>
+
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('resident.dashboard') }}" class="btn btn-outline-secondary">Cancelar</a>
+        <button class="btn btn-primary">Crear ticket</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(() => {
+  'use strict';
+  const forms = document.querySelectorAll('.needs-validation');
+  Array.from(forms).forEach(f => {
+    f.addEventListener('submit', e => {
+      if (!f.checkValidity()) { e.preventDefault(); e.stopPropagation(); }
+      f.classList.add('was-validated');
+    }, false);
+  });
+})();
+</script>
+{% endblock %}

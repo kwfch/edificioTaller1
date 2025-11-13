@@ -1,0 +1,158 @@
+<!-- /edificio-login/app/admin/templates/admin/dashboard.html -->
+{% extends "base.html" %}
+{% block title %}Panel Admin{% endblock %}
+{% block content %}
+
+<!-- Para intercambiar entre perfiles (botón de debug) -->
+{% if config.get('DEBUG_IMPERSONATE') %}
+<form method="post" action="{{ url_for('auth.impersonate_by_role') }}" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="role" value="Residente">
+  <button class="btn btn-sm btn-outline-secondary">Cambiar a Residente (pruebas)</button>
+</form>
+{% endif %}
+
+<div class="main-hero d-flex align-items-center justify-content-between mb-3">
+  <div>
+    <h1 class="h4 mb-0">Panel de Administración</h1>
+    <div class="text-body-secondary small">Resumen rápido</div>
+  </div>
+  <div class="text-end">
+    <div class="mb-2">
+      <a class="btn btn-sm btn-outline-primary me-2" href="{{ url_for('admin.users') }}">Crear usuario</a>
+      <a class="btn btn-sm btn-outline-primary me-2" href="{{ url_for('admin.comunicados_anuncios_new') }}">Nuevo comunicado</a>
+      <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.votaciones_new') }}">Nueva votación</a>
+    </div>
+    <span class="badge text-bg-primary">Administrador</span>
+    <div class="small text-body-secondary mt-1">{{ current_user.nombre_completo|default(current_user.email) }}</div>
+  </div>
+</div>
+
+<!-- KPIs -->
+<div class="row g-3 kpi-grid mb-3">
+  <div class="col-12 col-md-4">
+    <div class="card shadow-sm h-100 kpi-card"><div class="card-body d-flex align-items-center">
+      <div class="kpi-icon me-3" aria-hidden>
+        <svg width="24" height="24" fill="currentColor" viewBox="0 0 16 16"><path d="M3 14s-1 0-1-1 1-4 6-4 6 3 6 4-1 1-1 1H3z"/><path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>
+      </div>
+      <div>
+        <div class="text-body-secondary small">Usuarios</div>
+        <div class="kpi-value">{{ users_count }}</div>
+      </div>
+    </div></div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="card shadow-sm h-100 kpi-card"><div class="card-body d-flex align-items-center">
+      <div class="kpi-icon me-3" aria-hidden>
+        <svg width="24" height="24" fill="currentColor" viewBox="0 0 16 16"><path d="M2 2l12 0v12H2z"/></svg>
+      </div>
+      <div>
+        <div class="text-body-secondary small">Roles</div>
+        <div class="kpi-value">{{ roles_count }}</div>
+      </div>
+    </div></div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="card shadow-sm h-100 kpi-card"><div class="card-body d-flex align-items-center">
+      <div class="kpi-icon me-3" aria-hidden>
+        <svg width="24" height="24" fill="currentColor" viewBox="0 0 16 16"><path d="M8 0l6 4v8l-6 4-6-4V4z"/></svg>
+      </div>
+      <div>
+        <div class="text-body-secondary small">Activos</div>
+        <div class="kpi-value">{{ activos_count }}</div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<!-- Gráfico principal + actividad reciente -->
+<div class="row g-3">
+  <div class="col-12 col-lg-8">
+    <div class="card shadow-sm">
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="mb-0">Actividad / Consumo (últimos 30 días)</h6>
+          <div>
+            <a class="btn btn-sm btn-outline-secondary me-2" href="{{ url_for('admin.stats_export') }}">Exportar CSV</a>
+            <button id="refreshStats" class="btn btn-sm btn-primary">Actualizar</button>
+          </div>
+        </div>
+        <canvas id="adminMainChart" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    {% include 'admin/_recent_activity.html' %}
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    async function fetchStats(days=30){
+      const res = await fetch('{{ url_for("admin.stats") }}?days=' + days, {headers: {'Accept':'application/json'}});
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    }
+
+    function renderChart(ctx, labels, tickets, consumo){
+      const data = {
+        labels: labels,
+        datasets: [
+          {
+            type: 'bar',
+            label: 'Tickets creados',
+            data: tickets,
+            backgroundColor: 'rgba(13,110,253,0.5)'
+          },
+          {
+            type: 'line',
+            label: 'Consumo (sum)',
+            data: consumo,
+            borderColor: 'rgba(25,135,84,0.9)',
+            backgroundColor: 'rgba(25,135,84,0.15)',
+            tension: 0.3,
+            yAxisID: 'y1'
+          }
+        ]
+      };
+
+      const cfg = {
+        data: data,
+        options: {
+          responsive: true,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            y: { beginAtZero: true, position: 'left' },
+            y1: { type: 'linear', beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } }
+          }
+        }
+      };
+      return new Chart(ctx, cfg);
+    }
+
+    document.addEventListener('DOMContentLoaded', async ()=>{
+      const canvas = document.getElementById('adminMainChart');
+      if(!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let chart = null;
+      async function load(){
+        try{
+          const j = await fetchStats(30);
+          if(!j.ok) throw new Error('API error');
+          const labels = j.dates;
+          const tickets = j.tickets;
+          const consumo = j.consumo;
+          if(chart) chart.destroy();
+          chart = renderChart(ctx, labels, tickets, consumo);
+        }catch(e){
+          console.error('Error cargando stats:', e);
+        }
+      }
+      document.getElementById('refreshStats')?.addEventListener('click', load);
+      load();
+    });
+  </script>
+{% endblock %}
+

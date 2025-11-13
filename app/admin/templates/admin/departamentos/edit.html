@@ -1,0 +1,60 @@
+<!-- /edificio-login/app/admin/templates/admin/departamentos/edit.html  -->
+{% extends "admin/base.html" %}
+{% block title %}Editar Departamento - Admin{% endblock %}
+{% block admin_content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h5 mb-0">Editar Departamento #{{ departamento.id_departamento }}</h1>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin.departamentos_index') }}">Volver</a>
+</div>
+
+<div class="card shadow-sm"><div class="card-body">
+  <form method="post" action="{{ url_for('admin.departamentos_edit', dep_id=departamento.id_departamento) }}" class="row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-12 col-md-4">
+      <label class="form-label small">Edificio</label>
+      <select name="id_edificio" class="form-select form-select-sm">
+        {% for e in edificios %}
+        <option value="{{ e.id_edificio }}" {% if e.id_edificio == departamento.id_edificio %}selected{% endif %}>{{ e.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-2">
+      <label class="form-label small">Número</label>
+      <input name="numero" class="form-control form-control-sm" value="{{ departamento.numero }}" />
+    </div>
+    <div class="col-12 col-md-2">
+      <label class="form-label small">Piso</label>
+      <input name="piso" class="form-control form-control-sm" value="{{ departamento.piso or '' }}" />
+    </div>
+    <div class="col-12 col-md-2">
+      <label class="form-label small">Metros²</label>
+      <input name="metros2" class="form-control form-control-sm" value="{{ departamento.metros2 or '' }}" />
+    </div>
+
+     <!-- 🆕 nuevos campos -->
+      <div class="col-12 col-md-2">
+        <label class="form-label small">Alquiler</label>
+        <input name="alquiler" class="form-control form-control-sm" placeholder="0.00" value="{{ departamento.alquiler or '' }}" />
+      </div>
+
+      <div class="col-12 col-md-2">
+        <label class="form-label small">Mantenimiento</label>
+        <input name="mantenimiento" class="form-control form-control-sm" placeholder="0.00" value="{{ departamento.mantenimiento or '' }}" />
+      </div>
+      <!-- fin nuevos campos -->
+       
+    <div class="col-12 col-md-2">
+      <label class="form-label small">Estado</label>
+      <select name="estado" class="form-select form-select-sm">
+        <option value="ocupado" {% if departamento.estado == 'ocupado' %}selected{% endif %}>Ocupado</option>
+        <option value="desocupado" {% if departamento.estado == 'desocupado' %}selected{% endif %}>Desocupado</option>
+        <option value="mantenimiento" {% if departamento.estado == 'mantenimiento' %}selected{% endif %}>Mantenimiento</option>
+      </select>
+    </div>
+
+    <div class="col-12 text-end">
+      <button class="btn btn-primary">Guardar cambios</button>
+    </div>
+  </form>
+</div></div>
+{% endblock %}

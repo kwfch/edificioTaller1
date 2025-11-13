@@ -1,0 +1,108 @@
+<!-- /edificio-login/app/residen/templates/resident/reservas/index.html -->
+{% extends "base.html" %}
+{% block title %}Mis reservas{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h5 mb-0">Mis reservas</h1>
+  <div>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('resident.reservas_new') }}">Nueva reserva</a>
+    <a href="{{ url_for('resident.dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Área</th>
+            <th>Fecha</th>
+            <th>Horario</th>
+            <th>Estado</th>
+            <th class="text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in reservas %}
+            {% set est = (r.estado or '')|lower %}
+
+            {# Si la vista pasó "now", calculamos si es futuro; si no, asumimos True para no romper #}
+            {% if now is defined %}
+              {% set es_futuro = (r.fecha > now.date()) or (r.fecha == now.date() and r.hora_inicio > now.time()) %}
+            {% else %}
+              {% set es_futuro = True %}
+            {% endif %}
+            {% set puede_cancelar = es_futuro and (est in ['pendiente','confirmada']) %}
+
+            {# Controles existentes para esta reserva #}
+            {% set cm = controls_map.get(r.id_reserva, {}) if controls_map is defined else {} %}
+            {% set ci = cm.get('check_in') %}
+            {% set co = cm.get('check_out') %}
+
+            <tr>
+              <td>{{ r.id_reserva }}</td>
+              <td>{{ r.area.nombre if r.area else '-' }}</td>
+              <td>{{ r.fecha }}</td>
+              <td>{{ r.hora_inicio.strftime('%H:%M') }} - {{ r.hora_fin.strftime('%H:%M') }}</td>
+              <td>
+                {% set map = {'pendiente':'warning','confirmada':'success','cancelada':'secondary','usada':'primary'} %}
+                <span class="badge text-bg-{{ map.get(est, 'light') }}">{{ r.estado }}</span>
+              </td>
+              <td class="text-end">
+                {# Check-in / Ver check-in #}
+                {% set cm = controls_map.get(r.id_reserva, {}) %}
+                {% set ci = cm.get('check_in') %}
+                {% if ci %}
+                    <a class="btn btn-sm btn-outline-success me-1"
+                    href="{{ url_for('resident.control_show', control_id=ci.id_control) }}">
+                    Ver check-in
+                    </a>
+                {% else %}
+                    <a class="btn btn-sm btn-success me-1"
+                    href="{{ url_for('resident.reservas_checkin', reserva_id=r.id_reserva) }}">
+                    Check-in
+                    </a>
+                {% endif %}
+
+                {# Check-out / Ver check-out #}
+                {% set co = cm.get('check_out') %}
+                {% if co %}
+                    <a class="btn btn-sm btn-outline-warning me-1"
+                    href="{{ url_for('resident.control_show', control_id=co.id_control) }}">
+                    Ver check-out
+                    </a>
+                {% else %}
+                    <a class="btn btn-sm btn-warning me-1"
+                    href="{{ url_for('resident.reservas_checkout', reserva_id=r.id_reserva) }}">
+                    Check-out
+                    </a>
+                {% endif %}
+
+                {# Cancelar (form independiente, sin anidar) #}
+                <form method="post"
+                        action="{{ url_for('resident.reservas_cancel', reserva_id=r.id_reserva) }}"
+                        class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit"
+                            class="btn btn-sm btn-outline-danger"
+                            {% if not can_cancel_map.get(r.id_reserva) %}disabled{% endif %}
+                            onclick="return confirm('¿Cancelar la reserva #{{ r.id_reserva }}?');">
+                    Cancelar
+                    </button>
+                </form>
+                </td>
+
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="text-body-secondary">Aún no tienes reservas.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

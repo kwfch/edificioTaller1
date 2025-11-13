@@ -1,0 +1,256 @@
+<!-- /edificio-login/app/admin/templates/admin/reservas/index.html  -->
+{% extends "base.html" %}
+{% block title %}Reservas{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h5 mb-0">Reservas de áreas</h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin.reservas_calendar') }}">Calendario de reservas</a>
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <!-- filtros automáticos: rol, usuario, mes, rango de fechas -->
+    <form id="reservasFilters" method="get" class="row g-2 align-items-end mb-3">
+      <div class="col-auto">
+        <label class="form-label small mb-0">Estado</label>
+        <select name="estado" class="form-select form-select-sm" onchange="document.getElementById('reservasFilters').submit();">
+          <option value="">Todos</option>
+          {% for e in ['pendiente','confirmada','cancelada'] %}
+            <option value="{{ e }}" {% if estado and estado == e %}selected{% endif %}>{{ e|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-auto">
+        <label class="form-label small mb-0">Usuario</label>
+        <select name="usuario_id" class="form-select form-select-sm" onchange="document.getElementById('reservasFilters').submit();">
+          <option value="">Todos</option>
+          {% for u in (usuarios or []) %}
+            <option value="{{ u.id_usuario }}" {% if usuario_id and usuario_id == u.id_usuario %}selected{% endif %}>{{ u.username }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-auto">
+        <label class="form-label small mb-0">Mes</label>
+        <select name="month" class="form-select form-select-sm" onchange="document.getElementById('reservasFilters').submit();">
+          <option value="">Todos</option>
+          {% for m in (months or []) %}
+            <option value="{{ m.value }}" {% if month and month == m.value %}selected{% endif %}>{{ m.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-auto">
+        <label class="form-label small mb-0">Rango de fechas</label>
+        <input id="daterange" type="text" class="form-control form-control-sm" placeholder="Seleccionar rango" value="{% if start_date and end_date %}{{ start_date }} — {{ end_date }}{% endif %}">
+        <input type="hidden" id="resStart" name="start_date" value="{{ start_date or '' }}">
+        <input type="hidden" id="resEnd" name="end_date" value="{{ end_date or '' }}">
+      </div>
+
+      <div class="col-auto">
+        <a href="{{ url_for('admin.reservas_index') }}" class="btn btn-link btn-sm">Limpiar</a>
+      </div>
+      <div class="col-auto">
+        <button id="reservasReportBtn" class="btn btn-primary btn-sm">Generar reporte (PDF)</button>
+      </div>
+    </form>
+
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Área</th>
+            <th>Residente</th>
+            <th>Fecha</th>
+            <th>Horario</th>
+            <th>Estado</th>
+            <th class="text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in reservas %}
+          <tr>
+            <td>{{ r.id_reserva }}</td>
+            <td>{{ r.area.nombre if r.area else '-' }}</td>
+            <td>
+              {% if r.residente and r.residente.usuario %}
+                {{ r.residente.usuario.username }}<br>
+                <small class="text-body-secondary">{{ r.residente.usuario.correo }}</small>
+              {% else %}
+                <span class="text-body-secondary">—</span>
+              {% endif %}
+            </td>
+            <td>{{ r.fecha }}</td>
+            <td>{{ r.hora_inicio.strftime('%H:%M') }} – {{ r.hora_fin.strftime('%H:%M') }}</td>
+            <td>
+              {% set map = {'pendiente':'warning','confirmada':'success','cancelada':'secondary','usada':'primary'} %}
+              <span class="badge text-bg-{{ map.get((r.estado or '')|lower, 'light') }}">{{ r.estado }}</span>
+              {% if (r.estado or '')|lower == 'confirmada' and payments_map and payments_map.get(r.id_reserva) %}
+                {% set pago = payments_map.get(r.id_reserva) %}
+                <div class="small mt-1 text-success">Se recibió: {{ pago.monto_personal }}
+                  {% if pago.pagado_en %}
+                    <br><small class="text-body-secondary">el {{ pago.pagado_en.strftime('%Y-%m-%d %H:%M') }}</small>
+                  {% endif %}
+                </div>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <a class="btn btn-sm btn-outline-secondary me-1"
+                 href="{{ url_for('admin.reservas_control_view', reserva_id=r.id_reserva) }}">
+                Ver control
+              </a>
+              <button class="btn btn-sm btn-outline-primary"
+                      data-bs-toggle="modal"
+                      data-bs-target="#editReserva{{ r.id_reserva }}">
+                Editar
+              </button>
+            </td>
+          </tr>
+
+          <!-- Modal editar estado -->
+          <div class="modal fade" id="editReserva{{ r.id_reserva }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+              <div class="modal-content shadow">
+                <div class="modal-header">
+                  <h5 class="modal-title">Editar reserva #{{ r.id_reserva }}</h5>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <form method="post" action="{{ url_for('admin.reservas_update', reserva_id=r.id_reserva) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <div class="modal-body">
+                    <dl class="row small">
+                      <dt class="col-4">Área</dt>
+                      <dd class="col-8">{{ r.area.nombre if r.area else '-' }}</dd>
+                      <dt class="col-4">Residente</dt>
+                      <dd class="col-8">
+                        {% if r.residente and r.residente.usuario %}
+                          {{ r.residente.usuario.username }} ({{ r.residente.usuario.correo }})
+                        {% else %}—{% endif %}
+                      </dd>
+                      <dt class="col-4">Fecha</dt>
+                      <dd class="col-8">{{ r.fecha }}</dd>
+                      <dt class="col-4">Horario</dt>
+                      <dd class="col-8">{{ r.hora_inicio.strftime('%H:%M') }} – {{ r.hora_fin.strftime('%H:%M') }}</dd>
+                    </dl>
+
+                    <div class="mb-2">
+                      <label class="form-label">Estado</label>
+                      <select name="estado" class="form-select" required>
+                        {% for e in ['pendiente','confirmada','cancelada','usada'] %}
+                          <option value="{{ e }}" {% if (r.estado or '')|lower==e %}selected{% endif %}>
+                            {{ e|title }}
+                          </option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                  </div>
+                  <div class="modal-footer">
+                    <button class="btn btn-primary">Guardar cambios</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+          {% else %}
+          <tr><td colspan="7" class="text-body-secondary">No hay reservas.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+
+  <!-- flatpickr assets and init (same behavior as other admin pages) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('reservasFilters');
+    const dr = document.getElementById('daterange');
+    const startHidden = document.getElementById('resStart');
+    const endHidden = document.getElementById('resEnd');
+    const monthSel = document.querySelector('select[name="month"]');
+    if (!dr || typeof flatpickr === 'undefined') return;
+
+    const defaultDates = [];
+    if (startHidden && startHidden.value) defaultDates.push(startHidden.value);
+    if (endHidden && endHidden.value) defaultDates.push(endHidden.value);
+
+    flatpickr(dr, {
+      mode: 'range',
+      dateFormat: 'Y-m-d',
+      defaultDate: defaultDates.length ? defaultDates : undefined,
+      onClose: function(selectedDates, dateStr, instance) {
+        if (selectedDates.length === 2) {
+          if (startHidden) startHidden.value = instance.formatDate(selectedDates[0], 'Y-m-d');
+          if (endHidden) endHidden.value = instance.formatDate(selectedDates[1], 'Y-m-d');
+          try { dr.value = startHidden.value + ' — ' + endHidden.value; } catch(e){}
+        } else if (selectedDates.length === 1) {
+          if (startHidden) startHidden.value = instance.formatDate(selectedDates[0], 'Y-m-d');
+          if (endHidden) endHidden.value = '';
+        } else {
+          if (startHidden) startHidden.value = '';
+          if (endHidden) endHidden.value = '';
+        }
+        // limpiar mes si se selecciona rango
+        if (monthSel) monthSel.value = '';
+        // enviar formulario automáticamente
+        try { form.submit(); } catch(err) {
+          // fallback: build querystring
+          const params = new URLSearchParams(new FormData(form));
+          window.location = form.action + (params.toString() ? ('?' + params.toString()) : '');
+        }
+      }
+    });
+  });
+  </script>
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('reservasReportBtn');
+    const form = document.getElementById('reservasFilters');
+    if (!btn || !form) return;
+    btn.addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      const params = new URLSearchParams(new FormData(form));
+      const url = '{{ url_for("admin.reservas_report") }}' + (params.toString() ? ('?' + params.toString()) : '');
+      try {
+        const res = await fetch(url, { credentials: 'same-origin' });
+        const ct = res.headers.get('content-type') || '';
+        const dispo = res.headers.get('content-disposition') || '';
+        if (res.ok && ct.indexOf('application/pdf') !== -1) {
+          const blob = await res.blob();
+          const fnameMatch = dispo.match(/filename\*=UTF-8''(.+)$|filename="?([^";]+)"?/i);
+          let filename = 'reservas_report.pdf';
+          if (fnameMatch) {
+            filename = decodeURIComponent((fnameMatch[1] || fnameMatch[2] || '').replace(/\+/g, ' ')) || filename;
+          }
+          const blobUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(blobUrl);
+        } else {
+          // Fallback: open HTML response in new tab
+          const text = await res.text();
+          const w = window.open('', '_blank');
+          if (w) w.document.write(text);
+        }
+      } catch (err) {
+        console.error('Error generando reporte:', err);
+        alert('No se pudo generar el reporte. Revisa la consola.');
+      }
+    });
+  });
+  </script>
+{% endblock %}

@@ -1,0 +1,378 @@
+<!-- /edificio-login/app/pago_personal/templates/pago_personal/admin_tecnicos_list.html -->
+{% extends 'admin/dashboard.html' if false else 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h3>Gestión de pagos al personal</h3>
+
+  {# --- NUEVO: Sección de filtros / reporte combinado (tickets + pagos a personal) --- #}
+  <div class="card mb-3">
+    <div class="card-body">
+      <h5 class="card-title">Filtros y reporte (Tickets + Pagos al personal)</h5>
+      <form id="egresosFilterForm" method="get" class="row g-2 align-items-end">
+        <div class="col-12 col-md-3">
+          <label class="form-label">Filtrar por rol</label>
+          <select id="topFilterRole" name="role_id" class="form-select">
+            <option value="">— Sin filtro —</option>
+            {% for r in roles %}
+            <option value="{{ r.id_rol }}" {% if selected_role and (selected_role|string) == (r.id_rol|string) %}selected{% endif %}>{{ r.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label">Filtrar por usuario</label>
+          <select id="topFilterUser" name="user_id" class="form-select">
+            <option value="">— Sin filtro —</option>
+            {% for u in usuarios %}
+            <option value="{{ u.id_usuario }}" data-role-ids="{{ (u.roles | map(attribute='id_rol') | list) | join('|') }}" {% if selected_user and (selected_user|string) == (u.id_usuario|string) %}selected{% endif %}>{{ u.username }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label">Filtrar por mes</label>
+          <select id="topFilterMonth" name="month" class="form-select">
+            <option value="">— Sin filtro —</option>
+            {% if selected_month %}
+            <option selected value="{{ selected_month }}">{{ selected_month }}</option>
+            {% endif %}
+          </select>
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label">Rango de fechas</label>
+          <input type="text" id="topDateRange" class="form-control" placeholder="Seleccionar rango">
+          <input type="hidden" name="start_date" id="topFilterStart" value="{{ selected_start or '' }}">
+          <input type="hidden" name="end_date" id="topFilterEnd" value="{{ selected_end or '' }}">
+        </div>
+        <div class="col-12 col-md-3">
+          <!-- Eliminado botón Aplicar filtros: el formulario se enviará automáticamente al cambiar filtros -->
+          <button type="button" id="generateCombinedReportBtn" class="btn btn-primary ms-2">Generar reporte (PDF)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {# Tabla de tickets con costo: mostramos cada ticket como un registro individual #}
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">Tickets con costo (registros por ticket)</h5>
+        <div>
+          <a class="btn btn-sm btn-outline-secondary ms-2" href="/pago_personal/admin/tecnicos/tickets_history">Historial</a>
+          <button id="btnPayTicketsVisible" class="btn btn-sm btn-success ms-2">Pagar visibles (tickets)</button>
+        </div>
+      </div>
+      <p class="text-body-secondary small">Si un técnico resolvió varios tickets con costo, cada ticket se muestra por separado aquí.</p>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle" id="ticketsWithCostTable">
+          <thead>
+            <tr>
+              <th>Técnico</th>
+              <th>Ticket</th>
+                <th>Fecha</th>
+              <th>Título</th>
+              <th>Costo</th>
+              <th>Estado</th>
+              <th class="text-end">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in tickets_with_cost %}
+              {# Mostrar solo filas que no estén pagadas (visualmente ocultar pagados) #}
+              {% if t.pago_estado != 'pagado' %}
+              {% set tec = t.tecnico_asignado %}
+              {% set user_id = tec.usuario.id_usuario if tec and tec.usuario else '' %}
+              <tr data-user-id="{{ user_id }}" data-ticket-id="{{ t.id_ticket }}">
+                <td>{{ tec.usuario.username if tec and tec.usuario else '-' }}</td>
+                <td>#{{ t.id_ticket }}</td>
+                <td>{{ (t.costo_guardado_en.strftime('%Y-%m-%d') if t.costo_guardado_en else (t.creado_en.strftime('%Y-%m-%d') if t.creado_en else '-')) }}</td>
+                <td>{{ t.titulo }}</td>
+                <td>{{ '{:.2f}'.format(t.costo) }} Bs. <small class="text-muted">(ticket)</small></td>
+                <td>
+                  {% if t.pago_estado == 'pagado' %}
+                    <span class="badge bg-success">Pagado</span>
+                  {% else %}
+                    <span class="badge bg-warning text-dark">Pendiente</span>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  {% if tec and tec.usuario %}
+                    <a class="btn btn-sm btn-primary" href="/pago_personal/admin/tecnico/{{ tec.usuario.id_usuario }}/pagos">Pagar</a>
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+              </tr>
+              {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">Usuarios</h5>
+        <div>
+          <a class="btn btn-sm btn-outline-secondary" href="/pago_personal/admin/usuarios/history">Historial</a>
+          <button id="btnPayVisible" class="btn btn-sm btn-success ms-2">Pagar visibles</button>
+        </div>
+      </div>
+      <div class="mt-3 mb-3">
+        <h6 class="mb-1">Filtrar por roles</h6>
+        <p class="text-body-secondary small">Selecciona uno o más roles; abajo se listan los usuarios que tengan cualquiera de los roles seleccionados.</p>
+        <div class="row gx-2 gy-2">
+          {% for r in roles %}
+            <div class="col-auto">
+              <div class="form-check">
+                <input class="form-check-input role-checkbox" type="checkbox" value="{{ r.id_rol }}" id="roleCheck{{ r.id_rol }}">
+                <label class="form-check-label" for="roleCheck{{ r.id_rol }}">{{ r.nombre }}</label>
+              </div>
+            </div>
+          {% endfor %}
+          <div class="col-12 mt-2">
+            <button id="btnSelectAllRoles" class="btn btn-sm btn-outline-secondary">Seleccionar todos</button>
+            <button id="btnClearRoles" class="btn btn-sm btn-outline-secondary ms-2">Limpiar</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle" id="usuariosRolesTable">
+          <thead>
+            <tr>
+              <th>Usuario</th>
+              <th>Correo</th>
+              <th>Roles</th>
+              <th>Costo</th>
+
+              <th class="text-end">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in usuarios %}
+              <tr data-user-id="{{ u.id_usuario }}" data-role-ids="{{ (u.roles | map(attribute='id_rol') | list) | join('|') }}">
+                <td>{{ u.username }}</td>
+                <td>{{ u.correo or '-' }}</td>
+                <td>{{ u.roles | map(attribute='nombre') | join(', ') }}</td>
+                <td>
+                  {% if u.costo_calculado_str %}
+                    {{ u.costo_calculado_str }} Bs.
+                    {% if u.costo_origen %}<small class="text-muted">({{ u.costo_origen }})</small>{% endif %}
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+
+                
+                <td class="text-end">
+                  <a class="btn btn-sm btn-primary" href="/pago_personal/admin/tecnico/{{ u.id_usuario }}/pagos">Pagar servicio de personal</a>
+                  <a class="btn btn-sm btn-outline-secondary ms-2" href="/pago_personal/admin/tecnico/{{ u.id_usuario }}/pagos">Historial</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const checks = Array.from(document.querySelectorAll('.role-checkbox'));
+  const tableRows = Array.from(document.querySelectorAll('#usuariosRolesTable tbody tr'));
+  const ticketsRows = Array.from(document.querySelectorAll('#ticketsWithCostTable tbody tr'));
+  const btnAll = document.getElementById('btnSelectAllRoles');
+  const btnClear = document.getElementById('btnClearRoles');
+
+  function getSelectedRoleIds() {
+    return checks.filter(c => c.checked).map(c => c.value);
+  }
+
+  function applyFilter() {
+    const sel = getSelectedRoleIds();
+    tableRows.forEach(tr => {
+      const data = tr.getAttribute('data-role-ids') || '';
+      if (!sel.length) {
+        tr.style.display = '';
+        return;
+      }
+      const parts = data.split('|').filter(Boolean);
+      const match = parts.some(p => sel.includes(p));
+      tr.style.display = match ? '' : 'none';
+    });
+    // Nota: el filtrado por roles sólo afecta a la tabla de usuarios.
+  }
+
+  checks.forEach(c => c.addEventListener('change', applyFilter));
+  if (btnAll) btnAll.addEventListener('click', (e) => { e.preventDefault(); checks.forEach(c => c.checked = true); applyFilter(); });
+  if (btnClear) btnClear.addEventListener('click', (e) => { e.preventDefault(); checks.forEach(c => c.checked = false); applyFilter(); });
+  // Handler para pagar usuarios visibles (botón en header de Usuarios)
+  const btnPayVisibleEl = document.getElementById('btnPayVisible');
+  if (btnPayVisibleEl) {
+    btnPayVisibleEl.addEventListener('click', (e) => {
+      e.preventDefault();
+      const visibleIds = tableRows.filter(tr => tr.style.display !== 'none').map(tr => tr.getAttribute('data-user-id')).filter(Boolean);
+      if (!visibleIds.length) {
+        alert('No hay usuarios visibles para pagar.');
+        return;
+      }
+      const qs = visibleIds.map(x => 'user_ids=' + encodeURIComponent(x)).join('&');
+      const url = '{{ url_for("pago_personal.admin_pay_preview") }}' + '?' + qs;
+      window.location.href = url;
+    });
+  }
+
+  // Handler para pagar tickets visibles (botón en header de Tickets)
+  const btnPayTicketsEl = document.getElementById('btnPayTicketsVisible');
+  if (btnPayTicketsEl) {
+    btnPayTicketsEl.addEventListener('click', (e) => {
+      e.preventDefault();
+      // El filtro de roles no aplica para tickets; recoger todos los tickets listados
+      const visibleTicketIds = ticketsRows.map(tr => tr.getAttribute('data-ticket-id')).filter(Boolean);
+      if (!visibleTicketIds.length) {
+        alert('No hay tickets visibles para pagar.');
+        return;
+      }
+      const qs = visibleTicketIds.map(x => 'ticket_ids=' + encodeURIComponent(x)).join('&');
+      const url = '{{ url_for("pago_personal.admin_pay_preview_tickets") }}' + '?' + qs;
+      window.location.href = url;
+    });
+  }
+});
+</script>
+<!-- flatpickr assets (CDN) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // top filter controls
+  const topForm = document.getElementById('egresosFilterForm');
+  const topRole = document.getElementById('topFilterRole');
+  const topUser = document.getElementById('topFilterUser');
+  const topMonth = document.getElementById('topFilterMonth');
+  const topStart = document.getElementById('topFilterStart');
+  const topEnd = document.getElementById('topFilterEnd');
+  const topDateRange = document.getElementById('topDateRange');
+  const reportBtn = document.getElementById('generateCombinedReportBtn');
+
+  // populate months (últimos 12 meses)
+  (function populateTopMonths(){
+    if (!topMonth) return;
+    const now = new Date();
+    const year = now.getFullYear();
+    const monthNames = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    const placeholder = topMonth.querySelector('option[value=""]');
+    topMonth.innerHTML = '';
+    if (placeholder) topMonth.appendChild(placeholder);
+    for (let i = 0; i < 12; i++) {
+      const d = new Date();
+      d.setMonth(d.getMonth() - i);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const val = `${y}-${m}`;
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = `${monthNames[d.getMonth()]} ${y}`;
+      topMonth.appendChild(opt);
+    }
+    // select server value if present
+    const sel = '{{ selected_month or "" }}';
+    if (sel) {
+      try { topMonth.value = sel; } catch(e){}
+    }
+    // show prefilled start/end if present
+    const s = '{{ selected_start or "" }}';
+    const e = '{{ selected_end or "" }}';
+    if (s && e) {
+      try { topDateRange.value = s + ' — ' + e; } catch(e){}
+    } else if (s) {
+      try { topDateRange.value = s; } catch(e){}
+    }
+  })();
+
+    // helper submit function that emulates the safe submit used en other templates
+    function submitTopForm() {
+      try {
+        // prefer native submit
+        topForm.submit();
+      } catch (err) {
+        const params = new URLSearchParams();
+        if (topRole && topRole.value) params.set('role_id', topRole.value);
+        if (topUser && topUser.value) params.set('user_id', topUser.value);
+        if (topMonth && topMonth.value) params.set('month', topMonth.value);
+        if (topStart && topStart.value) params.set('start_date', topStart.value);
+        if (topEnd && topEnd.value) params.set('end_date', topEnd.value);
+        window.location = topForm.action + (params.toString() ? ('?' + params.toString()) : '');
+      }
+    }
+
+    // init flatpickr range for topDateRange
+  if (topDateRange && typeof flatpickr !== 'undefined') {
+    const defaultDates = [];
+    if (topStart && topStart.value) defaultDates.push(topStart.value);
+    if (topEnd && topEnd.value) defaultDates.push(topEnd.value);
+    flatpickr(topDateRange, {
+      mode: 'range',
+      dateFormat: 'Y-m-d',
+      defaultDate: defaultDates.length ? defaultDates : undefined,
+      onClose: function(selectedDates, dateStr, instance){
+        if (selectedDates.length === 2) {
+          if (topStart) topStart.value = instance.formatDate(selectedDates[0], 'Y-m-d');
+          if (topEnd) topEnd.value = instance.formatDate(selectedDates[1], 'Y-m-d');
+          try { topDateRange.value = topStart.value + ' — ' + topEnd.value; } catch(e){}
+        } else if (selectedDates.length === 1) {
+          if (topStart) topStart.value = instance.formatDate(selectedDates[0], 'Y-m-d');
+          if (topEnd) topEnd.value = '';
+        } else {
+          if (topStart) topStart.value = '';
+          if (topEnd) topEnd.value = '';
+        }
+          // limpiar mes
+          if (topMonth) topMonth.value = '';
+          // enviar formulario automáticamente
+          submitTopForm();
+      }
+    });
+  }
+
+  // abrir PDF combinado en nueva pestaña con mismos filtros
+      if (reportBtn) {
+        reportBtn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          const params = new URLSearchParams();
+          if (topRole && topRole.value) params.set('role_id', topRole.value);
+          if (topUser && topUser.value) params.set('user_id', topUser.value);
+          if (topMonth && topMonth.value) params.set('month', topMonth.value);
+          if (topStart && topStart.value) params.set('start_date', topStart.value);
+          if (topEnd && topEnd.value) params.set('end_date', topEnd.value);
+          // request PDF format explicitly
+          params.set('format', 'pdf');
+          const url = '{{ url_for("pago_personal.admin_egresos_report") }}' + (params.toString() ? ('?' + params.toString()) : '');
+          window.open(url, '_blank');
+        });
+      }
+
+  // filter topUser options by selected role (client-side)
+  function filterTopUserByRole() {
+    if (!topRole || !topUser) return;
+    const sel = topRole.value;
+    Array.from(topUser.options).forEach(opt => {
+      if (!sel) { opt.hidden = false; return; }
+      const roles = (opt.getAttribute('data-role-ids') || '').split('|').filter(Boolean);
+      opt.hidden = !roles.includes(sel);
+    });
+    if (topUser.value) {
+      const cur = topUser.selectedOptions[0];
+      if (cur && cur.hidden) topUser.value = '';
+    }
+  }
+  if (topRole) topRole.addEventListener('change', () => { filterTopUserByRole(); submitTopForm(); });
+  if (topUser) topUser.addEventListener('change', () => { submitTopForm(); });
+  if (topMonth) topMonth.addEventListener('change', () => { if (topStart) topStart.value = ''; if (topEnd) topEnd.value = ''; if (topDateRange) topDateRange.value = ''; submitTopForm(); });
+  // run initial filter
+  filterTopUserByRole();
+});
+</script>
+{% endblock %}

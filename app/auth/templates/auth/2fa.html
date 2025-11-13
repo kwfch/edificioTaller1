@@ -1,0 +1,25 @@
+<!-- /edificio-login/app/auth/templates/auth/2fa.html -->
+{% extends "base.html" %}
+{% block title %}Verificación 2FA{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-6 col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h5 mb-3 text-center">Verificación en 2 pasos</h1>
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label">Código recibido por correo</label>
+            <input type="text" name="code" class="form-control" maxlength="6" required>
+          </div>
+          <div class="d-grid">
+            <button class="btn btn-primary">Verificar</button>
+          </div>
+        </form>
+        <p class="text-center text-body-secondary small mt-3">El código expira en 10 minutos.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

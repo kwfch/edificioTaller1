@@ -1,0 +1,78 @@
+<!-- /edificio-login/app/pago_personal/templates/pago_personal/admin_pago_list.html -->
+{% extends 'admin/dashboard.html' if false else 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h3>Pagos para {{ tecnico.username }}</h3>
+
+  <table class="table table-sm">
+    <thead><tr><th>ID</th><th>Especialidad</th><th>Monto</th><th>Periodo</th><th>Estado</th><th>Acción</th></tr></thead>
+    <tbody>
+      {% for p in pagos %}
+      <tr>
+        <td>{{ p.id_pago }}</td>
+        <td>{{ p.especialidad }}</td>
+        <td>{{ '%.2f'|format(p.monto_personal) }}</td>
+        <td>{{ p.fecha_inicial or '-' }}—{{ p.fecha_final or '-' }}</td>
+        <!-- <td>{{ p.estado }}</td> -->
+
+        <td>
+            {% if p.estado == 'moroso' %}
+            <span class="badge bg-danger">Moroso</span>
+            {% elif p.estado == 'cancelado' %}
+            <span class="badge bg-secondary">Cancelado</span>
+            {% elif p.estado == 'pagado' %}
+            <span class="badge bg-success">Pagado</span>
+            {% elif p.estado == 'pendiente' %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% else %}
+            <span class="badge bg-light text-dark">{{ p.estado }}</span>
+            {% endif %}
+        </td>
+
+        <td>
+          {% if p.estado == 'pendiente' or p.estado == 'moroso' %}
+            <!-- abrir modal que muestra labels + QR image -->
+            <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#modalPay{{ p.id_pago }}">Realizar pago</button>
+
+            <!-- Modal simple -->
+            <div class="modal fade" id="modalPay{{ p.id_pago }}" tabindex="-1">
+              <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                  <div class="modal-header">
+                    <h5 class="modal-title">Pagar servicio — ID {{ p.id_pago }}</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                  </div>
+                  <div class="modal-body">
+                    <dl class="row">
+                      <dt class="col-4">Usuario</dt><dd class="col-8">{{ p.usuario.username if p.usuario else p.id_usuario }}</dd>
+                      <dt class="col-4">Especialidad</dt><dd class="col-8">{{ p.especialidad }}</dd>
+                      <dt class="col-4">Monto</dt><dd class="col-8">{{ '%.2f'|format(p.monto_personal) }}</dd>
+                      <dt class="col-4">Periodo</dt><dd class="col-8">{{ p.fecha_inicial or '-' }} — {{ p.fecha_final or '-' }}</dd>
+                      <dt class="col-4">Concepto</dt><dd class="col-8">{{ p.concepto }}</dd>
+                    </dl>
+                    <div class="text-center">
+                      <img src="{{ url_for('static', filename='uploads/qr.jpg') }}" alt="QR" style="max-width:200px;">
+                    </div>
+                  </div>
+                  <div class="modal-footer">
+                    <form method="post" action="{{ url_for('pago_personal.admin_pago_realizar', id_pago=p.id_pago) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cerrar</button>
+                      <button class="btn btn-primary" type="submit">Pagar servicio</button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+          {% elif p.estado == 'pagado' %}
+            <a class="btn btn-sm btn-success" href="{{ url_for('pago_personal.admin_pago_download', id_pago=p.id_pago) }}">Descargar recibo de pago al personal</a>
+          {% else %}
+            <span class="text-muted">Sin acción</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

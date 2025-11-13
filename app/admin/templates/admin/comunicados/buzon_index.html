@@ -1,0 +1,32 @@
+<!-- /edificio-login/app/admin/templates/admin/comunicados/buzon_index.html  -->
+{% extends 'admin/base.html' %}
+
+{% block content %}
+<div class="container">
+  <h1>Buzón de quejas</h1>
+  <div class="mb-2">
+    <a class="btn btn-secondary" href="{{ url_for('admin.comunicados_index') }}">Volver</a>
+  </div>
+
+  {% if entries %}
+    <div class="list-group">
+      {% for e in entries %}
+        <div class="list-group-item">
+          <div class="d-flex justify-content-between">
+            <div>
+              <h5>{{ e.titulo }}</h5>
+              <div class="text-body-secondary">Enviado por: {{ e.usuario.username if e.usuario else 'Anónimo' }} · {{ e.creado_en.strftime('%Y-%m-%d %H:%M') }}</div>
+            </div>
+            <div>
+              <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.comunicados_buzon_view', id_buzon=e.id_buzon) }}">Ver</a>
+            </div>
+          </div>
+          <p class="mt-2">{{ e.contenido }}</p>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>No hay quejas.</p>
+  {% endif %}
+</div>
+{% endblock %}

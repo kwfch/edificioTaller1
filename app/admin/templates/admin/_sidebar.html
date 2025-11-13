@@ -1,0 +1,72 @@
+<!-- /edificio-login/app/admin/templates/admin/_sidebar.html -->
+<aside class="admin-sidebar">
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+      <div class="h5 mb-1">EdificioTaller</div>
+      <div class="small text-body-secondary">Panel Admin</div>
+    </div>
+    <div>
+      <button id="sidebarToggle" class="btn btn-sm btn-light" title="Colapsar menú">☰</button>
+    </div>
+  </div>
+  <div class="nav-section mt-3">Navegación</div>
+  <div class="nav flex-column">
+    {% set p = request.path %}
+    {# Si el usuario es técnico solo mostramos Comunicados→Anuncios y Mis tickets asignados #}
+    {% if current_user.has_role('Tecnico') %}
+    <div class="small text-muted mb-2">Panel Técnico</div>
+    <a class="nav-link {% if p.startswith(url_for('admin.comunicados_anuncios')) %}active{% endif %}"
+      href="{{ url_for('admin.comunicados_anuncios') }}">📢 Anuncios</a>
+    <a class="nav-link {% if p.startswith(url_for('admin.tickets_mis')) %}active{% endif %}"
+      href="{{ url_for('admin.tickets_mis') }}">🛠️ Mis tickets asignados</a>
+    {% else %}
+    <a class="nav-link {% if p.startswith(url_for('admin.dashboard')) %}active{% endif %}"
+      href="{{ url_for('admin.dashboard') }}">🏠 Dashboard</a>
+    <a class="nav-link {% if p.startswith(url_for('admin.users')) %}active{% endif %}"
+      href="{{ url_for('admin.users') }}">👥 Usuarios</a>
+    <a class="nav-link {% if p.startswith(url_for('admin.activos_index')) %}active{% endif %}"
+      href="{{ url_for('admin.activos_index') }}">🔧 Activos</a>
+    <a class="nav-link {% if p.startswith(url_for('admin.tickets_index')) %}active{% endif %}"
+      href="{{ url_for('admin.tickets_index') }}">🛠️ Incidencias</a>
+    {# Comunicados como grupo colapsable con subopciones #}
+
+    <a class="nav-link {% if p.startswith(url_for('pago_mantenimiento.admin_gestion_financiera')) %}active{% endif %}"
+      href="{{ url_for('pago_mantenimiento.admin_gestion_financiera') }}">
+      💰 Gestión financiera
+    </a>
+
+    {% set comm_active = (
+    p.startswith(url_for('admin.comunicados_index')) or
+    p.startswith(url_for('admin.comunicados_anuncios')) or
+    p.startswith(url_for('admin.comunicados_buzon')) or
+    p.startswith(url_for('admin.votaciones_index')) or
+    p.startswith(url_for('chat.index'))
+    ) %}
+    <a class="nav-link d-flex justify-content-between {% if comm_active %}active{% endif %}" href="#comunicadosAdminSub"
+      data-bs-toggle="collapse" role="button" aria-expanded="{{ 'true' if comm_active else 'false' }}">📣 Comunicaciones
+      <span class="small">▾</span></a>
+    <div class="collapse {% if comm_active %}show{% endif %} ms-2" id="comunicadosAdminSub">
+      <nav class="nav flex-column">
+        <a class="nav-link {% if p.startswith(url_for('admin.comunicados_anuncios')) %}active{% endif %}"
+          href="{{ url_for('admin.comunicados_anuncios') }}">📢 Anuncios</a>
+        <a class="nav-link {% if p.startswith(url_for('admin.comunicados_buzon')) %}active{% endif %}"
+          href="{{ url_for('admin.comunicados_buzon') }}">📥 Buzón</a>
+        <a class="nav-link {% if p.startswith(url_for('admin.votaciones_index')) %}active{% endif %}"
+          href="{{ url_for('admin.votaciones_index') }}">🗳️ Votaciones</a>
+        <a class="nav-link {% if p.startswith(url_for('chat.index')) %}active{% endif %}"
+          href="{{ url_for('chat.index') }}">💬 Chat</a>
+      </nav>
+    </div>
+    <a class="nav-link {% if p.startswith(url_for('admin.roles_index')) %}active{% endif %}"
+      href="{{ url_for('admin.roles_index') }}">🔐 Roles</a>
+    <a class="nav-link {% if p.startswith(url_for('admin.areas_index')) %}active{% endif %}"
+      href="{{ url_for('admin.areas_index') }}">🏟️ Áreas comunes</a>
+    <a class="nav-link {% if p.startswith(url_for('admin.consumo_index')) %}active{% endif %}"
+      href="{{ url_for('admin.consumo_index') }}">💡 Consumo</a>
+    <a class="nav-link {% if p.startswith(url_for('admin.reservas_calendar')) %}active{% endif %}"
+      href="{{ url_for('admin.reservas_calendar') }}">📆 Reservas</a>
+    <a class="nav-link {% if p.startswith(url_for('admin.departamentos_index')) %}active{% endif %}"
+      href="{{ url_for('admin.departamentos_index') }}">🏢 Departamentos</a>
+    {% endif %}
+  </div>
+</aside>

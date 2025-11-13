@@ -1,0 +1,48 @@
+<!-- /edificio-login/app/pago_personal/templates/pago_personal/tecnico_modal_form.html -->
+<div class="modal fade" id="modalCobro" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+  <form method="post" action="/pago_personal/tecnico/pagos/new" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Realizar Cobro</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <label class="form-label">Username (usuario a cobrar)</label>
+          <input name="username" class="form-control" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Especialidad</label>
+          <select name="especialidad" class="form-select" required>
+            <option value="seguridad">Seguridad</option>
+            <option value="administrativo">Administrativo</option>
+            <option value="tecnico">Técnico</option>
+            <option value="limpieza">Limpieza</option>
+            <option value="otro">Otro</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Monto</label>
+          <input name="monto_personal" class="form-control" required type="number" step="0.01" min="0">
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Fecha inicial</label>
+          <input name="fecha_inicial" class="form-control" type="date">
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Fecha final</label>
+          <input name="fecha_final" class="form-control" type="date">
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Concepto</label>
+          <textarea name="concepto" class="form-control" rows="3"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cerrar</button>
+        <button class="btn btn-primary" type="submit">Realizar cobro</button>
+      </div>
+    </form>
+  </div>
+</div>

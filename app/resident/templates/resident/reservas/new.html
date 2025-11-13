@@ -1,0 +1,196 @@
+<!-- /edificio-login/app/residen/templates/resident/reservas/new.html -->
+{% extends "base.html" %}
+{% block title %}Nueva reserva{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h5 mb-0">Nueva reserva</h1>
+  <a href="{{ url_for('resident.reservas_index') }}" class="btn btn-outline-secondary btn-sm">Mis reservas</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h5 class="card-title">Seleccionar área y fecha</h5>
+        <form method="post" action="{{ url_for('resident.reservas_new') }}" class="needs-validation" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label">Área</label>
+            <select id="selArea" name="id_area" class="form-select" required>
+              <option value="" disabled selected>Elige un área…</option>
+              {% for a in areas %}
+                <option value="{{ a.id_area }}"
+                  {% if area_sel and area_sel==a.id_area %}selected{% endif %}>
+                  {{ a.nombre }} {% if a.horario %}(Horario: {{ a.horario }}){% endif %}
+                </option>
+              {% endfor %}
+            </select>
+            <div class="invalid-feedback">Selecciona un área.</div>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label">Costo</label>
+            <div id="areaCosto" class="fw-semibold">-</div>
+            <div class="form-text">El costo se toma del registro del área.</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Fecha</label>
+            <input id="inpFecha" type="date" name="fecha" class="form-control"
+                   value="{{ fecha_pref or '' }}" required>
+            <div class="invalid-feedback">Selecciona una fecha.</div>
+            <div class="form-text" id="hintHorario"></div>
+          </div>
+
+          <div class="col-6">
+            <label class="form-label">Hora inicio</label>
+            <input id="inpInicio" type="time" name="hora_inicio" class="form-control" required>
+            <div class="invalid-feedback">Ingresa hora de inicio.</div>
+            </div>
+            <div class="col-6">
+            <label class="form-label">Hora fin</label>
+            <input id="inpFin" type="time" name="hora_fin" class="form-control" required>
+            <div class="invalid-feedback">Ingresa hora de fin.</div>
+            </div>
+
+
+          <div class="my-2">
+            <small class="text-body-secondary">Atajos:</small>
+            <div class="d-flex gap-2 flex-wrap">
+              <button class="btn btn-sm btn-outline-secondary quick-1h" type="button">+1h</button>
+              <button class="btn btn-sm btn-outline-secondary quick-2h" type="button">+2h</button>
+              <button class="btn btn-sm btn-outline-secondary quick-30m" type="button">+30m</button>
+            </div>
+          </div>
+
+          <div class="d-grid mt-3">
+            <button class="btn btn-primary">Reservar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ocupaciones del día -->
+  <div class="col-12 col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h5 class="card-title mb-2">Ocupado en el día</h5>
+        <p class="text-body-secondary small">Al cambiar área o fecha, aquí verás tramos ya reservados.</p>
+        <div id="ocupaciones">
+          <span class="text-body-secondary">Sin datos.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(() => {
+  'use strict';
+  const forms = document.querySelectorAll('.needs-validation');
+  Array.from(forms).forEach(f => {
+    f.addEventListener('submit', e => {
+      if (!f.checkValidity()) { e.preventDefault(); e.stopPropagation(); }
+      f.classList.add('was-validated');
+    }, false);
+  });
+})();
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const selArea   = document.getElementById('selArea');
+  const inpFecha  = document.getElementById('inpFecha');
+  const hintHor   = document.getElementById('hintHorario');
+   const areaCostoDiv = document.getElementById('areaCosto');
+  const divOcup   = document.getElementById('ocupaciones');
+  const inpInicio = document.getElementById('inpInicio');
+  const inpFin    = document.getElementById('inpFin');
+
+  function renderOcupaciones(list) {
+    if (!list || !list.length) {
+      divOcup.innerHTML = '<span class="text-body-secondary">No hay reservas este día.</span>';
+      return;
+    }
+    // Render simple: chips de horarios ocupados
+    const html = list.map(x => `<span class="badge text-bg-secondary me-1 mb-1">${x.inicio}–${x.fin} (${x.estado})</span>`).join(' ');
+    divOcup.innerHTML = html;
+  }
+
+  async function fetchDisponibilidad() {
+    const areaId = selArea.value;
+    const fecha  = inpFecha.value;
+    if (!areaId || !fecha) return;
+
+    try {
+      const url = `{{ url_for('resident.reservas_disponibilidad') }}?area_id=${encodeURIComponent(areaId)}&fecha=${encodeURIComponent(fecha)}`;
+      const r = await fetch(url, { headers: { 'Accept': 'application/json' }});
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'Error');
+      renderOcupaciones(j.reservas || []);
+      if (j.horario && (j.horario.ini || j.horario.fin)) {
+        const seg = [];
+        if (j.horario.ini) seg.push(j.horario.ini);
+        if (j.horario.fin) seg.push(j.horario.fin);
+        hintHor.textContent = `Horario del área: ${seg.join(' - ')}`;
+        // Opcional: sugerir hora inicio por defecto dentro del rango
+        if (!inpInicio.value && j.horario.ini) inpInicio.value = j.horario.ini;
+      } else {
+        hintHor.textContent = '';
+      }
+    } catch (e) {
+      divOcup.innerHTML = '<span class="text-danger">No se pudo cargar disponibilidad.</span>';
+    }
+  }
+
+  // Mapa local de costos por área (renderizado desde server-side)
+  const areaCosts = {{ costs_map | tojson }};
+
+   function renderCostoForSelected() {
+     const aid = selArea.value;
+     if (!aid) { areaCostoDiv.textContent = '-'; return; }
+     const val = areaCosts[aid] || 0;
+     areaCostoDiv.textContent = `${parseFloat(val).toFixed(2)} Bs`;
+   }
+
+  function addMinutesToTimeStr(timeStr, minutes) {
+    if (!timeStr) return '';
+    const [h, m] = timeStr.split(':').map(x => parseInt(x, 10));
+    let total = h * 60 + m + minutes;
+    if (total < 0) total = 0;
+    total = total % (24*60);
+    const hh = String(Math.floor(total/60)).padStart(2,'0');
+    const mm = String(total % 60).padStart(2,'0');
+    return `${hh}:${mm}`;
+  }
+
+  selArea?.addEventListener('change', fetchDisponibilidad);
+   selArea?.addEventListener('change', renderCostoForSelected);
+  inpFecha?.addEventListener('change', fetchDisponibilidad);
+
+  // Atajos
+  document.querySelector('.quick-1h')?.addEventListener('click', () => {
+    if (!inpInicio.value) return;
+    inpFin.value = addMinutesToTimeStr(inpInicio.value, 60);
+  });
+  document.querySelector('.quick-2h')?.addEventListener('click', () => {
+    if (!inpInicio.value) return;
+    inpFin.value = addMinutesToTimeStr(inpInicio.value, 120);
+  });
+  document.querySelector('.quick-30m')?.addEventListener('click', () => {
+    if (!inpInicio.value) return;
+    inpFin.value = addMinutesToTimeStr(inpInicio.value, 30);
+  });
+
+  // Carga inicial si ya hay valores precargados
+  fetchDisponibilidad();
+   // render costo inicial si viene precargado
+   renderCostoForSelected();
+});
+</script>
+{% endblock %}

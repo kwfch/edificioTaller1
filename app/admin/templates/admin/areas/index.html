@@ -1,0 +1,229 @@
+<!-- /edificio-login/app/admin/templates/admin/areas/index.html  -->
+{% extends "base.html" %}
+{% block title %}Áreas comunes{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h5 mb-0">Gestión de áreas comunes</h1>
+  <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+</div>
+
+<div class="row g-3">
+  <!-- Alta -->
+  <div class="col-12 col-lg-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h5 class="card-title">Añadir área</h5>
+        <form method="post" action="{{ url_for('admin.areas_create') }}" class="needs-validation" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="mb-2">
+            <label class="form-label">Edificio</label>
+            <select name="id_edificio" class="form-select" required>
+              <option value="" disabled selected>Selecciona edificio…</option>
+              {% for e in edificios %}
+                <option value="{{ e.id_edificio }}">{{ e.nombre }}</option>
+              {% endfor %}
+            </select>
+            <div class="invalid-feedback">Selecciona edificio.</div>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label">Tipo</label>
+            <input list="tiposLista" name="tipo" class="form-control" required placeholder="Ej: gimnasio">
+            <datalist id="tiposLista">
+              {% for t in tipos_sugeridos %}
+                <option value="{{ t }}">{{ t }}</option>
+              {% endfor %}
+            </datalist>
+            <div class="invalid-feedback">Ingresa el tipo de área.</div>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label">Nombre</label>
+            <input name="nombre" class="form-control" required placeholder="Ej: Gimnasio Torre A">
+            <div class="invalid-feedback">Ingresa un nombre.</div>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label">Capacidad (personas)</label>
+            <input type="number" name="capacidad" class="form-control" min="0" placeholder="Ej: 20">
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label">Horario</label>
+            <input name="horario" class="form-control" placeholder="08:00-20:00">
+            <div class="form-text">Formato: HH:MM-HH:MM (opcional)</div>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label">Estado</label>
+            <select name="estado" class="form-select">
+              {% for s in ['disponible','ocupado','fuera_de_servicio'] %}
+                <option value="{{ s }}">{{ s|replace('_',' ')|title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label">Costo (opcional)</label>
+            <input type="number" name="costo" class="form-control" step="0.01" min="0" placeholder="Ej: 150.00">
+            <div class="form-text">Valor numérico en la moneda del sistema (opcional).</div>
+          </div>
+
+          <div class="d-grid mt-3">
+            <button class="btn btn-primary">Crear área</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Listado -->
+  <div class="col-12 col-lg-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h5 class="card-title">Áreas registradas</h5>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Edificio</th>
+                <th>Tipo</th>
+                <th>Nombre</th>
+                <th>Capacidad</th>
+                <th>Horario</th>
+                <th>Costo</th>
+                <th>Estado</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for a in areas %}
+              <tr>
+                <td>{{ a.id_area }}</td>
+                <td>{{ a.edificio.nombre if a.edificio else '-' }}</td>
+                <td>{{ a.tipo }}</td>
+                <td class="text-wrap">{{ a.nombre }}</td>
+                <td>{{ a.capacidad if a.capacidad is not none else '-' }}</td>
+                <td>{{ a.horario or '-' }}</td>
+                <td class="text-end">{{ ('{:.2f}'.format(a.costo)) if a.costo is not none else '-' }}</td>
+                <td>
+                  {% set map = {
+                    'disponible':'success',
+                    'ocupado':'warning',
+                    'fuera_de_servicio':'secondary'
+                  } %}
+                  <span class="badge text-bg-{{ map.get((a.estado or '')|lower, 'light') }}">
+                    {{ (a.estado or '')|replace('_',' ')|title }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                          data-bs-target="#editArea{{ a.id_area }}">Editar</button>
+
+                  <form method="post" action="{{ url_for('admin.areas_delete', area_id=a.id_area) }}"
+                        class="d-inline" onsubmit="return confirm('¿Eliminar área &quot;{{ a.nombre }}&quot;?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-outline-danger">Eliminar</button>
+                  </form>
+                </td>
+              </tr>
+
+              <!-- Modal editar -->
+              <div class="modal fade" id="editArea{{ a.id_area }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                  <div class="modal-content shadow">
+                    <div class="modal-header">
+                      <h5 class="modal-title">Editar área #{{ a.id_area }}</h5>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <form method="post" action="{{ url_for('admin.areas_update', area_id=a.id_area) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <div class="modal-body">
+                        <div class="mb-2">
+                          <label class="form-label">Edificio</label>
+                          <select name="id_edificio" class="form-select" required>
+                            {% for e in edificios %}
+                              <option value="{{ e.id_edificio }}" {% if a.id_edificio==e.id_edificio %}selected{% endif %}>
+                                {{ e.nombre }}
+                              </option>
+                            {% endfor %}
+                          </select>
+                        </div>
+
+                        <div class="mb-2">
+                          <label class="form-label">Tipo</label>
+                          <input list="tiposLista" name="tipo" class="form-control" required value="{{ a.tipo }}">
+                        </div>
+
+                        <div class="mb-2">
+                          <label class="form-label">Nombre</label>
+                          <input name="nombre" class="form-control" required value="{{ a.nombre }}">
+                        </div>
+
+                        <div class="mb-2">
+                          <label class="form-label">Capacidad</label>
+                          <input type="number" name="capacidad" class="form-control" min="0"
+                                 value="{{ a.capacidad if a.capacidad is not none else '' }}">
+                        </div>
+
+                        <div class="mb-2">
+                          <label class="form-label">Costo (opcional)</label>
+                          <input type="number" name="costo" class="form-control" step="0.01" min="0"
+                                 value="{{ a.costo if a.costo is not none else '' }}" placeholder="Ej: 150.00">
+                        </div>
+
+                        <div class="mb-2">
+                          <label class="form-label">Horario</label>
+                          <input name="horario" class="form-control" value="{{ a.horario or '' }}" placeholder="08:00-20:00">
+                        </div>
+
+                        <div class="mb-2">
+                          <label class="form-label">Estado</label>
+                          <select name="estado" class="form-select" required>
+                            {% for s in ['disponible','ocupado','fuera_de_servicio'] %}
+                              <option value="{{ s }}" {% if (a.estado or '')|lower==s %}selected{% endif %}>
+                                {{ s|replace('_',' ')|title }}
+                              </option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                      </div>
+                      <div class="modal-footer">
+                        <button class="btn btn-primary">Guardar cambios</button>
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+              {% else %}
+              <tr><td colspan="8" class="text-body-secondary">No hay áreas registradas.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="text-body-secondary small mb-0">Luego aquí conectamos con el módulo de <b>reservas</b>.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(() => {
+  'use strict';
+  const forms = document.querySelectorAll('.needs-validation');
+  Array.from(forms).forEach(f => {
+    f.addEventListener('submit', e => {
+      if (!f.checkValidity()) { e.preventDefault(); e.stopPropagation(); }
+      f.classList.add('was-validated');
+    }, false);
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,15 @@
+ <!-- /edificio_login/app/pago_mantenimiento/templates/pago_mantenimiento_receipt.html -->
+{# pago_mantenimiento_receipt.html #}
+<!doctype html>
+<html>
+  <head><meta charset="utf-8"><style>body{font-family: sans-serif}</style></head>
+  <body>
+    <h2>Recibo de Pago de Mantenimiento</h2>
+    <p><strong>ID:</strong> {{ pago.id_pago }}</p>
+    <p><strong>Residente:</strong> {{ pago.residente.usuario.username if pago.residente and pago.residente.usuario else '-' }}</p>
+    <p><strong>Departamento:</strong> {{ pago.departamento.numero if pago.departamento else '-' }}</p>
+    <p><strong>Periodo:</strong> {{ pago.fecha_inicial }} — {{ pago.fecha_final }}</p>
+    <p><strong>Monto:</strong> {{ pago.monto_mantenimiento }}</p>
+    <p><strong>Estado:</strong> {{ pago.estado }}</p>
+  </body>
+</html>

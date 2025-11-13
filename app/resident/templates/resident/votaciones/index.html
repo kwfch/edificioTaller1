@@ -1,0 +1,29 @@
+<!-- /edificio-login/app/residen/templates/resident/votaciones/index.html -->
+{% extends 'base.html' %}
+{% block title %}Votaciones{% endblock %}
+{% block content %}
+<div class="container">
+  <h1>Votaciones abiertas</h1>
+  <div class="mb-3">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('resident.dashboard') }}">Volver al dashboard</a>
+  </div>
+  {% if votaciones %}
+    <ul class="list-group">
+      {% for v in votaciones %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <div>
+            <strong>{{ v.titulo }}</strong><br>
+            <small class="text-muted">{{ v.descripcion }}</small><br>
+            <small class="text-muted">Inicio: {% if v.fecha_inicio %}{{ v.fecha_inicio }}{% else %}--{% endif %} &nbsp; Fin: {% if v.fecha_fin %}{{ v.fecha_fin }}{% else %}--{% endif %}</small>
+          </div>
+          <div>
+            <a class="btn btn-sm btn-primary" href="{{ url_for('resident.votaciones_view', id_votacion=v.id_votacion) }}">Votar</a>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No hay votaciones activas.</p>
+  {% endif %}
+</div>
+{% endblock %}

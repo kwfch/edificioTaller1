@@ -1,0 +1,63 @@
+<!-- /edificio-login/app/admin/templates/admin/votaciones/form.html  -->
+{% extends 'admin/base.html' %}
+
+{% block content %}
+<div class="container">
+  <h1>Crear Votación</h1>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-3">
+      <label class="form-label">Título</label>
+      <input class="form-control" name="titulo" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Descripción</label>
+      <textarea class="form-control" name="descripcion"></textarea>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Edificio (opcional)</label>
+      <select class="form-control" name="id_edificio">
+        <option value="">-- Todos / Ninguno --</option>
+        {% for e in edificios %}
+        <option value="{{ e.id_edificio }}">{{ e.nombre }} - {{ e.direccion or '' }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="row g-2">
+      <div class="col-6">
+        <label class="form-label">Fecha inicio (opcional)</label>
+        <input class="form-control" type="date" name="fecha_inicio_date">
+      </div>
+      <div class="col-6">
+        <label class="form-label">Hora inicio (opcional)</label>
+        <input class="form-control" type="time" name="fecha_inicio_time">
+      </div>
+    </div>
+    <div class="row g-2 mt-2">
+      <div class="col-6">
+        <label class="form-label">Fecha fin (opcional)</label>
+        <input class="form-control" type="date" name="fecha_fin_date">
+      </div>
+      <div class="col-6">
+        <label class="form-label">Hora fin (opcional)</label>
+        <input class="form-control" type="time" name="fecha_fin_time">
+      </div>
+    </div>
+
+    <hr>
+    <p>Preguntas y opciones (mínimo 1 pregunta con 2 opciones). Usa los nombres: pregunta_1, opcion_1_1, opcion_1_2, pregunta_2, opcion_2_1, ...</p>
+    <div class="mb-3">
+      <label class="form-label">Ejemplo campo pregunta_1</label>
+      <input class="form-control" name="pregunta_1" placeholder="Texto de la pregunta">
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Ejemplo opciones: opcion_1_1</label>
+      <input class="form-control" name="opcion_1_1" placeholder="Opción A">
+      <input class="form-control mt-1" name="opcion_1_2" placeholder="Opción B">
+    </div>
+
+    <button class="btn btn-primary" type="submit">Crear</button>
+    <a class="btn btn-secondary" href="{{ url_for('admin.votaciones_index') }}">Volver</a>
+  </form>
+</div>
+{% endblock %}

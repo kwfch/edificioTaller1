@@ -1,0 +1,31 @@
+<!-- /edificio-login/app/admin/templates/admin/votaciones/results.html  -->
+{% extends 'admin/base.html' %}
+
+{% block content %}
+<div class="container">
+  <h1>Resultados: {{ votacion.titulo }}</h1>
+  <p><small class="text-muted">{{ votacion.descripcion }}</small></p>
+
+  {% for r in results %}
+    <div class="card mb-3">
+      <div class="card-body">
+        <h5 class="card-title">Pregunta: {{ r.pregunta.texto }}</h5>
+        <p>Total de votos: <strong>{{ r.total }}</strong></p>
+        <ul class="list-group">
+          {% for o in r.opciones %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <div>{{ o.opcion.texto }}</div>
+              <div>
+                <span class="badge bg-primary me-2">{{ o.count }}</span>
+                <small class="text-muted">{{ o.pct }}%</small>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  {% endfor %}
+
+  <a class="btn btn-secondary" href="{{ url_for('admin.votaciones_index') }}">Volver</a>
+</div>
+{% endblock %}

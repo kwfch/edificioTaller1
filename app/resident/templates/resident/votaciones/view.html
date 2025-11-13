@@ -1,0 +1,29 @@
+<!-- /edificio-login/app/residen/templates/resident/votaciones/view.html -->
+{% extends 'base.html' %}
+{% block title %}Votar: {{ votacion.titulo }}{% endblock %}
+{% block content %}
+<div class="container">
+  <h1>{{ votacion.titulo }}</h1>
+  <p>
+    <small>Inicio: {% if votacion.fecha_inicio %}{{ votacion.fecha_inicio }}{% else %}--{% endif %} &nbsp; Fin: {% if votacion.fecha_fin %}{{ votacion.fecha_fin }}{% else %}--{% endif %}</small>
+  </p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for p in votacion.preguntas %}
+      <div class="mb-3">
+        <h5>{{ loop.index }}. {{ p.texto }}</h5>
+        {% for o in p.opciones %}
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="pregunta_{{ p.id_pregunta }}" id="opt_{{ o.id_opcion }}" value="{{ o.id_opcion }}" {% if votos_prev.get(p.id_pregunta) == o.id_opcion %}checked{% endif %}>
+            <label class="form-check-label" for="opt_{{ o.id_opcion }}">{{ o.texto }}</label>
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    <div class="d-flex gap-2">
+      <button class="btn btn-primary" type="submit">Enviar votos</button>
+      <a class="btn btn-secondary" href="{{ url_for('resident.votaciones_index') }}">Volver al listado</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

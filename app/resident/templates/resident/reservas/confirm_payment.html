@@ -1,0 +1,32 @@
+<!-- /edificio-login/app/residen/templates/resident/reservas/confirm_payment.html -->
+{% extends "base.html" %}
+{% block title %}Confirmar pago reserva{% endblock %}
+{% block content %}
+<div class="mb-3">
+  <h3 class="h6">Resumen de reserva</h3>
+  <ul>
+    <li><b>ID:</b> {{ reserva.id_reserva }}</li>
+    <li><b>Área:</b> {{ area.nombre }}</li>
+    <li><b>Fecha:</b> {{ reserva.fecha }}</li>
+    <li><b>Horario:</b> {{ reserva.hora_inicio.strftime('%H:%M') }} - {{ reserva.hora_fin.strftime('%H:%M') }}</li>
+    <li><b>Costo:</b> {{ '%.2f' % (area.costo if area.costo is not none else 0) }} Bs</li>
+  </ul>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body text-center">
+    <p>Escanea el QR con tu app de pagos o usa la información mostrada.</p>
+    <img src="data:image/png;base64,{{ qr_b64 }}" alt="QR de pago" class="img-fluid" style="max-width:300px;"/>
+    <div class="mt-3">
+      <form method="post" action="{{ url_for('resident.reservas_pagar', reserva_id=reserva.id_reserva) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-success">He realizado el pago / Marcar como pagado</button>
+        <a href="{{ url_for('resident.reservas_index') }}" class="btn btn-outline-secondary ms-2">Volver a mis reservas</a>
+      </form>
+    </div>
+  </div>
+</div>
+
+<p class="text-muted small">Si prefieres, después de pagar puedes notificar al admin o adjuntar comprobante en el buzón.</p>
+
+{% endblock %}

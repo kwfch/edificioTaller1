@@ -1,0 +1,68 @@
+<!-- /edificio-login/app/residen/templates/resident/comunicados/anuncios.html -->
+{% extends 'base.html' %}
+
+{% block title %}Anuncios{% endblock %}
+
+{% block content %}
+<div class="container">
+  <h1 class="h4">Anuncios</h1>
+  <p class="text-body-secondary">Se muestran los comunicados dirigidos a tu rol y los generales.</p>
+
+  <div class="d-flex gap-2 mb-3">
+    <a href="{{ url_for('resident.comunicados_index') }}" class="btn btn-secondary">Volver a Comunicados</a>
+    <a href="{{ url_for('resident.dashboard') }}" class="btn btn-outline-secondary">Volver al panel</a>
+  </div>
+
+  {% if anuncios %}
+  <div class="row g-3">
+    {% for a in anuncios %}
+      <div class="col-12">
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <div class="d-flex justify-content-between">
+              <h5 class="card-title mb-0">{{ a.titulo }}</h5>
+              <small class="text-muted">{{ a.publicado_en.strftime('%Y-%m-%d %H:%M') if a.publicado_en else '' }}</small>
+            </div>
+            {% if a.id_ticket and ticket_map and ticket_map.get(a.id_ticket) %}
+              {% set t = ticket_map.get(a.id_ticket) %}
+              <div class="mt-2">
+                <b>TICKET #{{ t.id_ticket }} — {{ t.titulo }}</b>
+                <ul>
+                  <li><b>Ubicación:</b> {{ t.activo.nombre if t.activo else '-' }}</li>
+                  <li><b>Prioridad:</b> {{ t.prioridad }}</li>
+                  <li><b>Estado:</b> {{ t.estado }}</li>
+                  <li><b>Creado por:</b> {{ t.residente.usuario.username if t.residente and t.residente.usuario else '-' }}</li>
+                  <li><b>Descripción:</b> {{ t.descripcion }}</li>
+                </ul>
+                {% if t.fotos_list and t.fotos_list|length %}
+                  <div class="d-flex gap-2">
+                    {% for f in t.fotos_list %}
+                      {% set p = (f|replace('\\','/'))|replace('static/','') %}
+                      <a href="{{ url_for('static', filename=p) }}" target="_blank" rel="noopener">
+                        <img src="{{ url_for('static', filename=p) }}" style="max-width:100px;max-height:100px;object-fit:cover" class="img-thumbnail" />
+                      </a>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              </div>
+              {# Evitar duplicar la información del ticket (mismo heurístico que en la vista admin) #}
+              {% set show_contenido = (a.contenido and a.contenido|trim) and ('Te han asignado' not in a.contenido) and ('Programado para' not in a.contenido) and (t.titulo not in a.contenido) %}
+              {% if show_contenido %}
+                <p class="mt-2">{{ a.contenido|safe }}</p>
+              {% endif %}
+              <small class="text-muted">Dirigido a: {{ a.dirigido_a or 'Todos' }}</small>
+            {% else %}
+              <p class="mt-2">{{ a.contenido|safe }}</p>
+              <small class="text-muted">Dirigido a: {{ a.dirigido_a or 'Todos' }}</small>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% else %}
+    <p>No hay anuncios para tu rol.</p>
+  {% endif %}
+
+</div>
+{% endblock %}

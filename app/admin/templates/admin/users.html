@@ -1,0 +1,359 @@
+<!-- /edificio-login/app/admin/templates/admin/users.html -->
+{% extends "base.html" %}
+{% block title %}Usuarios{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h4 mb-0">Gestión de usuarios</h1>
+  <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+</div>
+
+<div class="row g-3">
+
+  <!-- === Alta de usuarios === -->
+  <div class="col-12 col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h5 class="card-title">Añadir usuario</h5>
+        <p class="text-body-secondary small">Crea un usuario, asigna un rol y, si es Residente, indícale su departamento.</p>
+
+        <form method="post" action="{{ url_for('admin.create_user') }}" class="needs-validation" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="row g-2">
+            <div class="col-12 col-md-6">
+              <label class="form-label">Usuario</label>
+              <input name="username" class="form-control" required>
+              <div class="invalid-feedback">Requerido.</div>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label">Correo</label>
+              <input type="email" name="correo" class="form-control" required>
+              <div class="invalid-feedback">Correo válido requerido.</div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label">Contraseña</label>
+              <div class="input-group">
+                <input
+                  type="password"
+                  name="password"
+                  id="password"
+                  class="form-control"
+                  required
+                  autocomplete="new-password"
+                  minlength="10"
+                  pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s])\S{10,}$"
+                  title="Mínimo 10 caracteres, sin espacios, e incluir mayúscula, minúscula, número y símbolo."
+                >
+                <button class="btn btn-outline-secondary" type="button" id="togglePwd">👁</button>
+                <div class="invalid-feedback">
+                  Mínimo 10, sin espacios, incluir mayúscula, minúscula, número y símbolo.
+                </div>
+              </div>
+              <div class="progress mt-2" role="progressbar" aria-label="Fuerza">
+                <div id="pwBar" class="progress-bar" style="width: 0%"></div>
+              </div>
+              <div class="form-text">
+                Usa mayúsculas, minúsculas, números y símbolos. No uses tu usuario/correo.
+              </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label">Confirmar contraseña</label>
+              <input type="password" name="password2" id="password2" class="form-control" required autocomplete="new-password">
+              <div class="invalid-feedback">Debe coincidir con la contraseña.</div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label d-flex align-items-center gap-2">
+                Teléfono (opcional)
+                <span class="badge rounded-pill text-bg-warning">Privacidad</span>
+                <a href="#" class="small" data-bs-toggle="modal" data-bs-target="#privacyModal">Ver política</a>
+              </label>
+              <input name="telefono" class="form-control" inputmode="tel" placeholder="+591 7xx xx xxx">
+              <div class="form-text">
+                Este dato es opcional y se usa solo para notificaciones operativas. No se compartirá con terceros
+                y su acceso está restringido a personal autorizado. Si no deseas compartirlo, deja el campo vacío.
+              </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label">Estado</label>
+              <select name="estado" class="form-select">
+                <option value="activo" selected>activo</option>
+                <option value="inactivo">inactivo</option>
+                <option value="bloqueado">bloqueado</option>
+              </select>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label">Rol</label>
+              <select name="rol_id" class="form-select" id="rolSelect" required>
+                <option value="" selected disabled>Selecciona rol…</option>
+                {% for r in roles %}
+                  <option value="{{ r.id_rol }}">{{ r.nombre }}</option>
+                {% endfor %}
+              </select>
+              <div class="invalid-feedback">Selecciona un rol.</div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label">Tipo de cuenta (opcional)</label>
+              <select name="tipo_cuenta" class="form-select">
+                <option value="" selected>— Seleccionar —</option>
+                <option value="corriente">Cuenta corriente</option>
+                <option value="caja_ahorros">Caja de ahorros</option>
+              </select>
+              <div class="form-text">Opcional: datos para pagos.</div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label">Número de cuenta (opcional)</label>
+              <input name="numero_cuenta" class="form-control" placeholder="0000-0000-0000">
+              <div class="form-text">Se usará para transferencias si corresponde.</div>
+            </div>
+
+            <!-- Solo para Residente: seleccionar departamento -->
+            <div class="col-12 col-md-6 d-none" id="depGroup">
+              <label class="form-label">Departamento</label>
+              <select name="id_departamento" id="id_departamento_select" class="form-select">
+                <option value="" selected disabled>Selecciona departamento…</option>
+                {% for d in departamentos %}
+                  <option value="{{ d.id_departamento }}">{{ d.id_departamento }} — {{ d.numero }}{% if d.edificio %} ({{ d.edificio.nombre }}){% endif %}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Selecciona el departamento para el residente.</div>
+            </div>
+            <div class="col-12 col-md-6 d-none" id="tipoResGroup">
+              <label class="form-label">Tipo de residente</label>
+              <select name="tipo_residente" class="form-select">
+                <option value="propietario" selected>propietario</option>
+                <option value="inquilino">inquilino</option>
+                <option value="familiar">familiar</option>
+              </select>
+            </div>
+          </div>
+
+          <ul class="small text-body-secondary mt-2 mb-0">
+            <li>Min. 10 caracteres, sin espacios.</li>
+            <li>Incluye: mayúscula, minúscula, número y símbolo.</li>
+            <li>No uses tu nombre de usuario o tu correo.</li>
+          </ul>
+
+          <div class="d-grid mt-3">
+            <button class="btn btn-primary">Crear usuario</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- === Lista de usuarios con filtro por rol y acciones === -->
+  <div class="col-12 col-lg-6">
+    <div class="card h-100 shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">Usuarios</h5>
+
+        <!-- Filtro por rol (client-side) -->
+        <div class="card shadow-sm mb-3">
+          <div class="card-body">
+            <div class="row g-2 align-items-end">
+              <div class="col-12 col-md-4">
+                <label class="form-label">Filtrar por rol</label>
+                <select id="fRol" class="form-select">
+                  <option value="">(Todos)</option>
+                  {% for r in roles %}
+                    <option value="{{ r.id_rol }}">{{ r.nombre }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12 col-md-8 d-flex justify-content-between align-items-end">
+                <small id="countLabel" class="text-body-secondary">Resultados: —</small>
+                <button type="button" id="btnLimpiar" class="btn btn-outline-secondary btn-sm">Limpiar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-sm align-middle">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Usuario</th>
+                <th>Correo</th>
+                <th>Rol</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in usuarios %}
+              <tr data-rol-id="{{ u.roles[0].id_rol if u.roles else '' }}">
+                <td>{{ u.id_usuario }}</td>
+                <td>{{ u.username }}</td>
+                <td>{{ u.correo }}</td>
+                <td>{{ u.roles[0].nombre if u.roles else '-' }}</td>
+
+                <td class="text-end">
+                  <a class="btn btn-sm btn-outline-secondary"
+                     href="{{ url_for('admin.users_edit', user_id=u.id_usuario) }}">Editar</a>
+
+                  <form method="post" class="d-inline"
+                        action="{{ url_for('admin.users_delete', user_id=u.id_usuario) }}"
+                        onsubmit="return confirm('¿Eliminar usuario {{ u.username }}?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-outline-danger">Eliminar</button>
+                  </form>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="5" class="text-body-secondary">Sin usuarios aún.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <p class="text-body-secondary small mb-0">Luego podemos añadir búsqueda y paginación.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal de privacidad (solo UI) -->
+<div class="modal fade" id="privacyModal" tabindex="-1" aria-labelledby="privacyModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow">
+      <div class="modal-header">
+        <h5 class="modal-title" id="privacyModalLabel">Política de privacidad del teléfono</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">
+          El número de teléfono es <strong>opcional</strong> y se solicita únicamente para fines operativos
+          (p. ej., notificaciones, avisos del sistema).
+        </p>
+        <ul class="mb-2">
+          <li>El acceso está <strong>restringido</strong> a personal autorizado.</li>
+          <li>No se comparte con terceros sin autorización.</li>
+          <li>Se conserva solo mientras sea necesario para la operación.</li>
+        </ul>
+        <p class="mb-0">
+          Si prefieres no proporcionarlo, deja el campo vacío. Puedes solicitar su eliminación
+          en cualquier momento contactando al administrador.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Entendido</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  // Mostrar/ocultar campos de Residente
+  const rolSelect = document.getElementById('rolSelect');
+  const depGroup = document.getElementById('depGroup');
+  const tipoResGroup = document.getElementById('tipoResGroup');
+  function toggleResidente() {
+    const text = (rolSelect.options[rolSelect.selectedIndex] || {}).text || '';
+    const isResidente = text.toLowerCase() === 'residente';
+    depGroup.classList.toggle('d-none', !isResidente);
+    tipoResGroup.classList.toggle('d-none', !isResidente);
+  }
+  if (rolSelect) rolSelect.addEventListener('change', toggleResidente);
+
+  // Si al cargar la página el rol seleccionado ya es Residente, mostrar el select
+  document.addEventListener('DOMContentLoaded', () => {
+    try { toggleResidente(); } catch (e) { /* ignore */ }
+  });
+
+  // Toggle ver contraseña
+  const pwd = document.getElementById('password');
+  const pwd2 = document.getElementById('password2');
+  const toggleBtn = document.getElementById('togglePwd');
+  if (toggleBtn && pwd) {
+    toggleBtn.addEventListener('click', () => {
+      const t = pwd.type === 'password' ? 'text' : 'password';
+      pwd.type = t; if (pwd2) pwd2.type = t;
+    });
+  }
+
+  // Medidor de fuerza
+  const pwBar = document.getElementById('pwBar');
+  function scorePassword(p) {
+    let score = 0;
+    if (!p) return 0;
+    if (p.length >= 10) score += 25;
+    if (/[a-z]/.test(p)) score += 15;
+    if (/[A-Z]/.test(p)) score += 15;
+    if (/\d/.test(p)) score += 15;
+    if (/[^\w\s]/.test(p)) score += 15;
+    if (!/\s/.test(p)) score += 15;
+    return Math.min(score, 100);
+  }
+  function paintBar(val) {
+    if (!pwBar) return;
+    pwBar.style.width = val + '%';
+    pwBar.classList.remove('bg-danger','bg-warning','bg-success');
+    if (val < 50) pwBar.classList.add('bg-danger');
+    else if (val < 80) pwBar.classList.add('bg-warning');
+    else pwBar.classList.add('bg-success');
+  }
+  if (pwd) {
+    pwd.addEventListener('input', () => paintBar(scorePassword(pwd.value)));
+    paintBar(scorePassword(pwd.value));
+  }
+
+  // Validación Bootstrap + confirmar contraseña
+  (() => {
+    'use strict';
+    const forms = document.querySelectorAll('.needs-validation');
+    Array.from(forms).forEach(f => {
+      f.addEventListener('submit', e => {
+        if (pwd && pwd2 && pwd.value !== pwd2.value) {
+          e.preventDefault(); e.stopPropagation();
+          pwd2.setCustomValidity('no-match');
+        } else if (pwd2) {
+          pwd2.setCustomValidity('');
+        }
+        if (!f.checkValidity()) { e.preventDefault(); e.stopPropagation(); }
+        f.classList.add('was-validated');
+      }, false);
+    });
+  })();
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const sRol    = document.getElementById('fRol');
+  const lbl     = document.getElementById('countLabel');
+  const btnClr  = document.getElementById('btnLimpiar');
+  const rows    = Array.from(document.querySelectorAll('table tbody tr'));
+
+  function applyFilter() {
+    const val = sRol.value; // '' | id_rol
+    let visible = 0;
+    rows.forEach(tr => {
+      if (!tr.dataset) return;
+      const r = tr.dataset.rolId || '';
+      const show = !val || r === val;
+      tr.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+    if (lbl) lbl.textContent = `Resultados: ${visible}`;
+  }
+
+  sRol.addEventListener('change', applyFilter);
+  btnClr.addEventListener('click', () => { sRol.value = ''; applyFilter(); });
+
+  // primera pasada
+  applyFilter();
+});
+</script>
+
+{% endblock %}

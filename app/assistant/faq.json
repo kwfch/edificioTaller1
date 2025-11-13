@@ -1,0 +1,151 @@
+[
+  {
+    "q": "¿cómo asigno un técnico",
+    "a": "Para asignar un técnico ve a Administración → Tickets, edita el ticket y selecciona el técnico en el campo 'Asignado a'. Guarda los cambios. También puedes usar el botón 'Asignar' dentro de la vista del ticket."  
+  },
+  {
+    "q": "¿dónde veo los tickets",
+    "a": "Los tickets están en el panel de Administración → Tickets. Los residentes ven sus tickets en el área de 'Mis incidencias'. Los técnicos pueden ver 'Mis incidencias' desde su tablero."  
+  },
+  {
+    "q": "¿dónde veo los tickets",
+    "roles": ["Residente"],
+    "keywords": ["incidencia", "incidencias", "ticket", "tickets", "mis", "residente"],
+    "a": "Como residente ve a la sección 'Incidencias' en tu panel (menú 'Mis incidencias'). Allí verás tus tickets y el botón 'Nuevo ticket' para crear uno."  
+  },
+  {
+    "q": "¿cómo creo un ticket",
+    "roles": ["Residente"],
+    "keywords": ["crear", "nuevo", "ticket", "incidencia", "incidencias"],
+    "a": "En tu panel de Residente, accede a 'Incidencias' y pulsa 'Nuevo ticket'. Rellena el título, la descripción y adjunta fotos si es necesario; luego pulsa 'Crear'."
+  },
+  {
+    "q": "¿cómo veo mi consumo",
+    "keywords": ["consumo", "lectura", "agua", "luz", "gas"],
+    "a": "Puedes ver tu consumo en el panel de Consumo o en la sección de 'Consumo' del menú. También hay informes en Administración → Consumo para administradores." 
+  },
+  {
+    "q": "¿cómo creo un anuncio",
+    "a": "En Administración → Comunicados → Anuncios puedes crear un nuevo anuncio. Si lo relacionas con un ticket, selecciona el ticket en el campo correspondiente."  
+  },
+  {
+    "q": "¿cómo subir una foto a un ticket",
+    "a": "En el formulario de creación/edición de tickets hay una sección para adjuntar fotos. Sube las imágenes y guarda el ticket; las fotos se almacenan en `static/uploads/tickets/`."  
+  },
+  {
+    "q": "¿qué permisos tiene un técnico",
+    "a": "Un técnico puede ver y editar los tickets que le han sido asignados y cambiar su estado. No puede ver o editar tickets de otros técnicos a menos que sea administrador."  
+  },
+  {
+    "q": "¿cómo cambio mi contraseña",
+    "a": "Ve a tu perfil (arriba a la derecha) y usa la opción de cambiar contraseña o, si olvidaste la contraseña, usa 'Recuperar contraseña' en la pantalla de login."  
+  },
+  {
+    "q": "¿qué hacer si la app falla",
+    "a": "Revisa los logs del servidor (ejecuta `python run.py` desde la raíz del proyecto) para ver la excepción. Si es un problema de base de datos, verifica conexión y migra el esquema."  
+  },
+  {
+    "q": "¿cómo habilito el asistente",
+    "a": "El asistente local está controlado por la variable de entorno `USE_LOCAL_ASSISTANT`. Pon `USE_LOCAL_ASSISTANT=1` en `.env`. Para usar la API de OpenAI pon `OPENAI_API_KEY` también."  
+  },
+  {
+    "q": "¿cómo veo mi consumo",
+    "keywords": ["consumo", "ver consumo", "mi consumo", "lectura", "agua", "luz", "factura"],
+    "a": "En el menú principal entra en 'Consumo' -> allí verás gráficas y lecturas por periodo. También puedes descargar reportes o revisar los límites en 'instance/consumption_limits.json' si tu instalación lo usa. Si no ves datos, contacta al administrador." 
+  },
+  {
+    "q": "¿cómo hacer una reserva",
+    "keywords": ["reservar", "reserva", "hacer reserva", "reservas", "reservar área"],
+    "a": "Ve a 'Reservas' o 'Áreas comunes' en el menú, elige el área que quieres (piscina, gimnasio, salón, etc.), selecciona fecha y horario y pulsa 'Reservar'. Si la reserva necesita confirmación, su estado aparecerá como 'pendiente' hasta que un administrador la confirme. Adjunta datos requeridos y confirma la reserva." 
+  },
+  {
+    "q": "¿cómo sé si está ocupado el día que quiero reservar",
+    "keywords": ["ocupado", "disponibilidad", "disponible", "fecha ocupada", "ver disponibilidad"],
+    "a": "Revisa el calendario dentro de 'Reservas' y selecciona la fecha; el calendario muestra reservas ya confirmadas y pendientes. Si la franja aparece ocupada, no podrás reservar esa hora. También puedes iniciar la reserva y el sistema te mostrará un conflicto si existe otra reserva confirmada para la misma franja." 
+  },
+  {
+    "q": "¿cómo cancelar una reserva",
+    "keywords": ["cancelar reserva", "anular reserva", "dar de baja reserva", "cancelación"],
+    "a": "Abre 'Mis reservas' en tu panel, selecciona la reserva que deseas cancelar y pulsa 'Cancelar' o 'Anular'. Si no aparece esa opción, contacta al administrador o deja una nota en el Buzón explicando el motivo." 
+  },
+  {
+    "q": "¿cómo hago una queja en el buzón",
+    "keywords": ["buzón", "queja", "reclamo", "quejas", "escribir al buzón", "buzon"],
+    "a": "Ve a 'Comunicados' → 'Buzón' o a la sección 'Buzón' de residente. Pulsa 'Nuevo' o 'Enviar mensaje', escribe el asunto y el cuerpo de la queja, adjunta fotos si hace falta y envía. El personal administrativo verá la entrada y podrá responder o gestionarla." 
+  },
+  {
+    "q": "¿cómo realizo mi voto",
+    "keywords": ["votar", "voto", "votación", "votaciones", "cómo votar"],
+    "a": "Entra en 'Votaciones' desde tu panel de residente, selecciona la votación activa y responde las preguntas u opciones presentadas. Pulsa 'Enviar' o 'Votar' al terminar. Si la votación requiere autenticación adicional, sigue las instrucciones que aparecen en pantalla." 
+  },
+  {
+    "q": "¿cómo funciona el chat",
+    "keywords": ["chat", "mensajes", "mensajería", "hablar", "chatear"],
+    "a": "El chat permite intercambiar mensajes con otros usuarios o con grupos del edificio. Accede a 'Chat' en el menú, selecciona la sala o usuario y escribe tu mensaje. Los mensajes aparecen con marca de tiempo. Si tienes problemas con notificaciones, revisa la configuración de correo o notificaciones del sistema." 
+  },
+  {
+    "q": "¿cómo ver mis tickets",
+    "roles": ["Residente"],
+    "keywords": ["mis tickets", "mis incidencias", "ver tickets", "incidencias", "mis"],
+    "a": "Como residente ve a 'Incidencias' o 'Mis incidencias' en tu panel. Allí aparecen los tickets que has creado y su estado. Para ver detalles, haz clic en el ticket y verás historial, fotos y comentarios." 
+  },
+  {
+    "q": "¿cómo creo un ticket",
+    "roles": ["Residente"],
+    "keywords": ["crear ticket", "nuevo ticket", "abrir incidencia", "reportar problema"],
+    "a": "Pulsa 'Nuevo ticket' en la sección de Incidencias, completa el título y descripción, selecciona la ubicación o activo afectado y adjunta fotos si es necesario. Envía y recibirás notificaciones cuando el estado cambie." 
+  },
+  {
+    "q": "¿cómo subir fotos a un ticket",
+    "keywords": ["subir foto", "adjuntar foto", "fotos ticket", "imagenes"],
+    "a": "En el formulario de creación o edición de tickets usa el campo 'Adjuntar fotos' para subir imágenes. Las fotos se guardan en `static/uploads/tickets/` y se mostrarán en el detalle del ticket después de guardar." 
+  },
+  {
+    "q": "¿cómo veo los anuncios",
+    "keywords": ["anuncios", "comunicados", "ver anuncios", "comunicado"],
+    "a": "Abre 'Comunicados' → 'Anuncios' en el menú. Los anuncios pueden ser generales o dirigidos a roles/usuarios concretos. Si eres técnico verás los anuncios que te han sido dirigidos específicamente." 
+  },
+  {
+    "q": "¿qué hago si no puedo iniciar sesión",
+    "keywords": ["no puedo entrar", "login", "iniciar sesión", "contraseña olvidada", "recuperar contraseña"],
+    "a": "En la pantalla de login usa 'Recuperar contraseña' para recibir un enlace por correo. Si no recibes el correo, revisa la carpeta de spam o contacta al administrador mediante el Buzón o abriendo un ticket de soporte." 
+  },
+  {
+    "q": "horarios y reglas de reservas",
+    "keywords": ["horario", "reglas", "normas", "política de reservas", "capacidad"],
+    "a": "Cada área común tiene un horario y reglas (capacidad, tiempo máximo, requisitos). Revisa la página del área en 'Áreas comunes' para ver su horario y la política. Respeta la capacidad y cancela con antelación si no vas a usarla." 
+  },
+  {
+    "q": "¿cómo sé si mi reserva fue confirmada",
+    "keywords": ["confirmada", "estado reserva", "notificación reserva", "confirmación"],
+    "a": "El estado de la reserva aparece en 'Mis reservas' (pendiente, confirmada, cancelada). Cuando se confirma se envía un correo y, si corresponde, se genera un QR para ingreso que podrás ver en la reserva confirmada." 
+  },
+  {
+    "q": "¿cómo contacto al administrador",
+    "keywords": ["contactar administrador", "soporte", "administrador", "contacto"],
+    "a": "Puedes usar el 'Buzón' para dejar un mensaje o abrir un ticket describiendo tu consulta. También revisa la sección 'Contacto' si existe o pregunta en el chat para obtener la información de contacto del administrador del edificio." 
+  },
+  {
+    "q": "¿cómo actualizo mis datos de perfil",
+    "keywords": ["perfil", "editar perfil", "cambiar datos", "actualizar correo", "telefono"],
+    "a": "En la esquina superior abre tu perfil y usa la opción 'Editar perfil' para cambiar nombre, correo, teléfono u otros datos. Guarda los cambios. Si el correo cambia, es posible que requiera verificación." 
+  },
+  {
+    "q": "consumo pausado o límites",
+    "keywords": ["consumo pausado", "límites consumo", "pausar consumo", "limites"],
+    "a": "La instalación puede pausar notificaciones o aplicar límites de consumo. Revisa 'instance/consumption_paused.json' y 'instance/consumption_limits.json' para ver si tu edificio tiene reglas específicas. Contacta al administrador si necesitas ajustes." 
+  },
+  {
+    "q": "¿cómo votar si no veo la votación",
+    "keywords": ["no veo votacion", "no aparece votacion", "votar no aparece"],
+    "a": "Asegúrate de que estás logueado y que la votación está dentro del periodo activo (fechas de inicio/fin). Refresca la página de 'Votaciones'. Si sigue sin aparecer puede que no estés asignado a esa votación o que haya un problema de permisos; contacta al administrador." 
+  },
+  {
+    "q": "preguntas frecuentes generales",
+    "keywords": ["faq", "preguntas frecuentes", "ayuda", "soporte"],
+    "a": "Usa este asistente para consultas rápidas: escribe palabras clave como 'reserva', 'consumo', 'ticket' o 'buzón' y te mostraré opciones relacionadas. Para ayuda específica abre un ticket o usa el buzón." 
+  }
+]
+
+
+

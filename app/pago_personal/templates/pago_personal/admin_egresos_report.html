@@ -1,0 +1,73 @@
+<!-- /edificio-login/app/pago_personal/templates/pago_personal/admin_egresos_report.html -->
+{% extends 'base.html' %}
+{% block title %}Reporte de egresos (tickets + pagos){% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <h3>Reporte de egresos</h3>
+  <p class="text-muted small">Filtros: {{ filters }}</p>
+  <div class="row">
+    <div class="col-md-6">
+      <h5>Tickets (muestra hasta 500)</h5>
+      <table class="table table-sm">
+        <thead><tr><th>#</th><th>Título</th><th>Técnico</th><th>Costo</th><th>Fecha</th><th>Recibo</th></tr></thead>
+        <tbody>
+          {% for t in tickets %}
+          <tr>
+            <td>#{{ t.id_ticket }}</td>
+            <td>{{ t.titulo }}</td>
+            <td>{{ (t.tecnico_asignado.usuario.username if t.tecnico_asignado and t.tecnico_asignado.usuario else '-') }}</td>
+            <td>{{ '{:.2f}'.format(t.costo) if t.costo else '-' }}</td>
+            <td>{{ (t.creado_en.strftime('%Y-%m-%d') if t.creado_en else '-') }}</td>
+            <td>
+              {# Buscar un pago que haga referencia a este ticket por '#<id>' dentro de pagos disponibles #}
+              {% set ns = namespace(found=None) %}
+              {% set tag = '#' ~ t.id_ticket %}
+              {% for p in pagos %}
+                {% if tag in (p.concepto or '') %}
+                  {% set ns.found = p %}
+                  {% break %}
+                {% endif %}
+              {% endfor %}
+              {% if ns.found %}
+                {% if ns.found.estado == 'pagado' %}
+                  <a class="btn btn-sm btn-outline-primary" href="{{ url_for('pago_personal.admin_pago_download', id_pago=ns.found.id_pago) }}">Descargar</a>
+                {% else %}
+                  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('pago_personal.admin_pago_download', id_pago=ns.found.id_pago) }}">Generar</a>
+                {% endif %}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="col-md-6">
+      <h5>Pagos (muestra hasta 500)</h5>
+      <table class="table table-sm">
+        <thead><tr><th>#</th><th>Usuario</th><th>Monto</th><th>Concepto</th><th>Fecha</th><th>Recibo</th></tr></thead>
+        <tbody>
+          {% for p in pagos %}
+          <tr>
+            <td>#{{ p.id_pago }}</td>
+            <td>{{ p.usuario.username if p.usuario else '-' }}</td>
+            <td>{{ '{:.2f}'.format(p.monto_personal) }}</td>
+            <td>{{ p.concepto or '-' }}</td>
+            <td>{{ (p.creado_en.strftime('%Y-%m-%d') if p.creado_en else '-') }}</td>
+            <td>
+              {% if p.estado == 'pagado' %}
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('pago_personal.admin_pago_download', id_pago=p.id_pago) }}">Descargar</a>
+              {% else %}
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('pago_personal.admin_pago_download', id_pago=p.id_pago) }}">Generar</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <a class="btn btn-outline-secondary mt-3" href="/pago_personal/admin/tecnicos">Volver</a>
+</div>
+{% endblock %}

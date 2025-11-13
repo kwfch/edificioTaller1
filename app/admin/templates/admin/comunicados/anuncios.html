@@ -1,0 +1,64 @@
+<!-- /edificio-login/app/admin/templates/admin/comunicados/anuncios.html  -->
+{% extends 'base.html' %}
+
+{% block title %}Anuncios (Admin){% endblock %}
+
+{% block content %}
+<div class="container">
+	<div class="d-flex align-items-center justify-content-between mb-3">
+		<h1 class="h4 mb-0">Anuncios</h1>
+		<div>
+			<a class="btn btn-sm btn-primary" href="{{ url_for('admin.comunicados_anuncios_new') }}">Crear anuncio</a>
+			<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.dashboard') }}">Volver al panel</a>
+		</div>
+	</div>
+
+	{% if anuncios %}
+	<div class="row g-3">
+		{% for a in anuncios %}
+			<div class="col-12">
+				<div class="card shadow-sm">
+					<div class="card-body">
+						<div class="d-flex justify-content-between align-items-start">
+							<div>
+								<h5 class="card-title mb-1">{{ a.titulo }}</h5>
+								<div class="small text-body-secondary">{{ a.publicado_en.strftime('%Y-%m-%d %H:%M') if a.publicado_en else '' }} · Dirigido a: {{ a.dirigido_a or 'Todos' }}</div>
+							</div>
+							<div class="d-flex gap-2">
+								<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.comunicados_anuncios_edit', id=a.id_anuncio if a.id_anuncio is defined else a.id) }}">Editar</a>
+								<form method="post" action="{{ url_for('admin.comunicados_anuncios_delete', id=a.id_anuncio if a.id_anuncio is defined else a.id) }}" onsubmit="return confirm('Eliminar anuncio?')">
+									<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+									<button class="btn btn-sm btn-outline-danger">Eliminar</button>
+								</form>
+							</div>
+						</div>
+
+						{% if a.id_ticket and ticket_map and ticket_map.get(a.id_ticket) %}
+							{% set t = ticket_map.get(a.id_ticket) %}
+							<div class="mt-2">
+								<b>TICKET #{{ t.id_ticket }} — {{ t.titulo }}</b>
+								<ul>
+									<li><b>Ubicación:</b> {{ t.activo.nombre if t.activo else '-' }}</li>
+									<li><b>Prioridad:</b> {{ t.prioridad }}</li>
+									<li><b>Estado:</b> {{ t.estado }}</li>
+									<li><b>Creado por:</b> {{ t.residente.usuario.username if t.residente and t.residente.usuario else '-' }}</li>
+								</ul>
+							</div>
+							{% set show_contenido = (a.contenido and a.contenido|trim) and ('Te han asignado' not in a.contenido) and ('Programado para' not in a.contenido) and (t.titulo not in a.contenido) %}
+							{% if show_contenido %}
+								<p class="mt-2">{{ a.contenido|safe }}</p>
+							{% endif %}
+						{% else %}
+							<p class="mt-2">{{ a.contenido|safe }}</p>
+						{% endif %}
+					</div>
+				</div>
+			</div>
+		{% endfor %}
+	</div>
+	{% else %}
+		<div class="alert alert-info">No hay anuncios publicados.</div>
+	{% endif %}
+
+</div>
+{% endblock %}

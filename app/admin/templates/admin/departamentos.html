@@ -1,0 +1,97 @@
+<!-- /edificio-login/app/admin/templates/admin/departamentos.html -->
+{% extends "admin/base.html" %}
+{% block title %}Departamentos - Admin{% endblock %}
+{% block admin_content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h5 mb-0">Departamentos</h1>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin.dashboard') }}">Volver</a>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h6>Crear departamento</h6>
+    <form method="post" action="{{ url_for('admin.departamentos_create') }}" class="row g-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-12 col-md-3">
+        <label class="form-label small">Edificio</label>
+        <select name="id_edificio" class="form-select form-select-sm">
+          {% for e in edificios %}
+          <option value="{{ e.id_edificio }}">{{ e.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-2">
+        <label class="form-label small">Número</label>
+        <input name="numero" class="form-control form-control-sm" />
+      </div>
+      <div class="col-12 col-md-2">
+        <label class="form-label small">Piso</label>
+        <input name="piso" class="form-control form-control-sm" />
+      </div>
+      <div class="col-12 col-md-2">
+        <label class="form-label small">Metros²</label>
+        <input name="metros2" class="form-control form-control-sm" />
+      </div>
+
+      <!-- 🆕 nuevos campos -->
+      <div class="col-12 col-md-2">
+        <label class="form-label small">Alquiler</label>
+        <input name="alquiler" class="form-control form-control-sm" placeholder="0.00" />
+      </div>
+      <div class="col-12 col-md-2">
+        <label class="form-label small">Mantenimiento</label>
+        <input name="mantenimiento" class="form-control form-control-sm" placeholder="0.00" />
+      </div>
+      <!-- fin nuevos campos -->
+
+      <div class="col-12 col-md-2 d-flex align-items-end">
+        <button class="btn btn-primary btn-sm w-100">Crear</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <h6>Listado</h6>
+    <div class="table-responsive">
+      <table class="table table-sm">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Edificio</th>
+            <th>Número</th>
+            <th>Piso</th>
+            <th>Metros²</th>
+            <th>Alquiler</th> <!-- 🆕 -->
+            <th>Mantenimiento</th> <!-- 🆕 -->
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in departamentos %}
+          <tr>
+            <td>{{ d.id_departamento }}</td>
+            <td>{{ d.edificio.nombre if d.edificio else '-' }}</td>
+            <td>{{ d.numero }}</td>
+            <td>{{ d.piso or '-' }}</td>
+            <td>{{ d.metros2 or '-' }}</td>
+            <td>{{ d.alquiler or '-' }}</td> <!-- 🆕 -->
+            <td>{{ d.mantenimiento or '-' }}</td> <!-- 🆕 -->
+            <td>{{ d.estado or '-' }}</td>
+            <td class="text-end">
+              <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.departamentos_edit', dep_id=d.id_departamento) }}">Editar</a>
+              <form method="post" action="{{ url_for('admin.departamentos_delete', dep_id=d.id_departamento) }}" style="display:inline" onsubmit="return confirm('Eliminar departamento?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-danger">Borrar</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

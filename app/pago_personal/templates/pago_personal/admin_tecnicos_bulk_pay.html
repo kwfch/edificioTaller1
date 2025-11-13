@@ -1,0 +1,60 @@
+<!-- /edificio-login/app/pago_personal/templates/pago_personal/admin_tecnicos_bulk_pay.html -->
+{% extends 'base.html' %}
+{% block title %}Confirmar pago masivo{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <h3>Confirmar pago masivo</h3>
+
+  {% if no_pagables %}
+    <div class="alert alert-warning">
+      <strong>Atención:</strong> los siguientes usuarios no tienen un costo determinado y no serán pagados:
+      <ul>
+        {% for u in no_pagables %}
+          <li>{{ u.username }} ({{ u.correo or '-' }})</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {% if pagables %}
+  <form method="post" action="/pago_personal/admin/tecnicos/pay_execute">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th>Usuario</th>
+              <th>Correo</th>
+              <th>Rol</th>
+              <th>Costo</th>
+              <th>Tipo de cuenta</th>
+              <th>Nº Cuenta</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in pagables %}
+              <tr>
+                <td>{{ u.username }}</td>
+                <td>{{ u.correo or '-' }}</td>
+                <td>{{ u.roles | map(attribute='nombre') | join(', ') }}</td>
+                <td>{{ ('%.2f' % u.costo_calculado) }} Bs. <small class="text-muted">({{ u.costo_origen }})</small></td>
+                <td>{{ u.tipo_cuenta or '-' }}</td>
+                <td>{{ u.numero_cuenta or '-' }}</td>
+              </tr>
+              <input type="hidden" name="user_ids" value="{{ u.id_usuario }}">
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+        <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-success">Confirmar y pagar a estos usuarios</button>
+        <a class="btn btn-outline-secondary" href="/pago_personal/admin/tecnicos">Cancelar</a>
+      </div>
+    </form>
+  {% else %}
+    <div class="alert alert-info">No hay usuarios con costo para pagar.</div>
+  <a class="btn btn-outline-secondary" href="/pago_personal/admin/tecnicos">Volver</a>
+  {% endif %}
+</div>
+{% endblock %}

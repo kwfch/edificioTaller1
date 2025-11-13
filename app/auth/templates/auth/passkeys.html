@@ -1,0 +1,372 @@
+<!-- /edificio-login/app/auth/templates/auth/passkeys.html -->
+{% extends "base.html" %}
+{% block title %}Seguridad · Passkeys{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h5 mb-0">Passkeys (huella/rostro)</h1>
+  <a class="btn btn-outline-secondary btn-sm"
+    href="{% if current_user.has_role('Administrador') %}{{ url_for('admin.dashboard') }}{% elif current_user.has_role('Residente') %}{{ url_for('resident.dashboard') }}{% elif current_user.has_role('Tecnico') %}{{ url_for('admin.comunicados_anuncios') }}{% else %}{{ url_for('auth.login') }}{% endif %}">
+    Volver
+  </a>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">Registrar una nueva passkey</h5>
+        <p class="text-body-secondary small">
+          Se usará el sensor del dispositivo (huella/rostro/PIN). Requiere HTTPS y un navegador compatible.
+        </p>
+        <button id="btnRegister" class="btn btn-primary btn-sm">Registrar passkey</button>
+        <div id="regMsg" class="mt-2 small"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">Probar inicio de sesión con passkey</h5>
+        <p class="text-body-secondary small">Inicia un flujo de autenticación WebAuthn para probar.</p>
+        <button id="btnLogin" class="btn btn-outline-primary btn-sm">Probar login con passkey</button>
+        <div id="loginMsg" class="mt-2 small"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if creds and creds|length %}
+<div class="card shadow-sm mt-3">
+  <div class="card-body">
+    <h5 class="card-title">Tus passkeys registradas</h5>
+    <ul class="mb-0 list-unstyled">
+      {% for c in creds %}
+        <li class="small d-flex align-items-center justify-content-between py-1 border-bottom">
+          <span>
+            ID DB: <code>{{ c.id }}</code>
+            · CredentialID: <code>{{ c.credential_id or '-' }}</code>
+            · sign_count: {{ c.sign_count or 0 }}
+            · creada: {{ (c.created_at or c.created_en) or '-' }}
+          </span>
+          <button type="button"
+        class="btn btn-sm btn-outline-danger js-del-passkey"
+        data-cred-id="{{ c.id }}">
+  Eliminar
+</button>
+
+
+          
+          
+
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(() => {
+  // ===== Compatibilidad básica =====
+  function showIn(elId, msg, isErr=false) {
+    const el = document.getElementById(elId);
+    el.textContent = msg;
+    el.classList.toggle('text-danger', !!isErr);
+  }
+
+  if (!('PublicKeyCredential' in window)) {
+    showIn('regMsg', 'Tu navegador no soporta WebAuthn (PublicKeyCredential).', true);
+  }
+  if (!window.isSecureContext) {
+    showIn('regMsg', 'El contexto no es seguro. Usa HTTPS (por ejemplo, el dominio de ngrok).', true);
+  }
+
+  // ===== base64url <-> ArrayBuffer =====
+  function bufferToBase64url(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let str = "";
+    for (let i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i]);
+    return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/,"");
+  }
+  function base64urlToBuffer(b64url) {
+    const pad = "=".repeat((4 - (b64url.length % 4)) % 4);
+    const b64 = (b64url.replace(/-/g, "+").replace(/_/g, "/")) + pad;
+    const str = atob(b64);
+    const buffer = new ArrayBuffer(str.length);
+    const view = new Uint8Array(buffer);
+    for (let i = 0; i < str.length; i++) view[i] = str.charCodeAt(i);
+    return buffer;
+  }
+
+  // ===== fetch que NO re-lee el body =====
+  async function fetchOnce(url, options) {
+    const resp = await fetch(url, options);
+    const text = await resp.text(); // leer sólo una vez
+    let data = null;
+    const ct = resp.headers.get('content-type') || '';
+    if (ct.includes('application/json')) {
+      try { data = JSON.parse(text); } catch { data = text; }
+    } else {
+      data = text;
+    }
+    if (!resp.ok) {
+      const msg = typeof data === 'string' ? data : JSON.stringify(data);
+      throw new Error(`HTTP ${resp.status} : ${msg}`);
+    }
+    return data;
+  }
+
+  // ===== Endpoints y CSRF =====
+  const URLS = {
+    regOptions: "{{ url_for('auth.webauthn_register_options') }}",
+    regVerify : "{{ url_for('auth.webauthn_register_verify') }}",
+    loginOptions: "{{ url_for('auth.webauthn_login_options') }}",
+    loginVerify : "{{ url_for('auth.webauthn_login_verify') }}",
+  };
+  const CSRF = "{{ csrf_token() }}";
+
+  // ===== Normalizadores de opciones =====
+  function toCreationOptions(optsIn) {
+    // Algunas versiones envían directamente el objeto publicKey, otras lo envían envuelto
+    const opts = (optsIn.publicKey ? optsIn : { publicKey: optsIn });
+    const pk = opts.publicKey;
+
+    pk.challenge = base64urlToBuffer(pk.challenge);
+    if (pk.user && typeof pk.user.id === 'string') {
+      pk.user.id = base64urlToBuffer(pk.user.id);
+    }
+    if (Array.isArray(pk.excludeCredentials)) {
+      pk.excludeCredentials = pk.excludeCredentials.map(c => ({
+        type: c.type || 'public-key',
+        id: base64urlToBuffer(c.id),
+        transports: c.transports || undefined
+      }));
+    }
+    return opts;
+  }
+
+  function toRequestOptions(optsIn) {
+    const opts = (optsIn.publicKey ? optsIn : { publicKey: optsIn });
+    const pk = opts.publicKey;
+
+    pk.challenge = base64urlToBuffer(pk.challenge);
+    if (Array.isArray(pk.allowCredentials)) {
+      pk.allowCredentials = pk.allowCredentials.map(c => ({
+        type: c.type || 'public-key',
+        id: base64urlToBuffer(c.id),
+        transports: c.transports || undefined
+      }));
+    }
+    return opts;
+  }
+
+  // ===== Registro =====
+  const btnRegister = document.getElementById('btnRegister');
+  const regMsg = document.getElementById('regMsg');
+
+  async function registerPasskey() {
+    try {
+      regMsg.classList.remove('text-danger');
+      showIn('regMsg', 'Solicitando opciones…');
+
+      const optionsRaw = await fetchOnce(URLS.regOptions, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': CSRF,
+          'X-CSRF-Token': CSRF
+        },
+        body: JSON.stringify({})
+      });
+
+      // options_to_json a veces devuelve string
+      const optionsObj = (typeof optionsRaw === 'string') ? JSON.parse(optionsRaw) : optionsRaw;
+      const creationOpts = toCreationOptions(optionsObj);
+
+      showIn('regMsg', 'Abre el prompt del sistema…');
+      const cred = await navigator.credentials.create(creationOpts);
+      if (!cred) throw new Error('navigator.credentials.create() devolvió null');
+
+      const payload = {
+        id: cred.id,
+        rawId: bufferToBase64url(cred.rawId),
+        type: cred.type,
+        response: {
+          clientDataJSON: bufferToBase64url(cred.response.clientDataJSON),
+          attestationObject: bufferToBase64url(cred.response.attestationObject),
+          // transports (si el navegador lo expone)
+          transports: cred.response.getTransports ? cred.response.getTransports() : []
+        },
+        clientExtensionResults: cred.getClientExtensionResults ? cred.getClientExtensionResults() : {},
+        authenticatorAttachment: cred.authenticatorAttachment || null
+      };
+
+      showIn('regMsg', 'Verificando en el servidor…');
+      const verifyRaw = await fetchOnce(URLS.regVerify, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': CSRF,
+          'X-CSRF-Token': CSRF
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const verify = (typeof verifyRaw === 'string') ? JSON.parse(verifyRaw) : verifyRaw;
+      if (!verify.ok) throw new Error(verify.error || 'Fallo al verificar');
+
+      regMsg.innerHTML = '<span class="text-success">¡Passkey registrada!</span> Recarga para verla listada.';
+    } catch (err) {
+      regMsg.classList.add('text-danger');
+      showIn('regMsg', 'Error: ' + (err?.message || err), true);
+      console.error(err);
+    }
+  }
+
+  // ===== Login =====
+  const btnLogin = document.getElementById('btnLogin');
+  const loginMsg = document.getElementById('loginMsg');
+
+  async function loginWithPasskey() {
+    try {
+      loginMsg.classList.remove('text-danger');
+      showIn('loginMsg', 'Solicitando opciones…');
+
+      const optionsRaw = await fetchOnce(URLS.loginOptions, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': CSRF,
+          'X-CSRF-Token': CSRF
+        },
+        body: JSON.stringify({ user_or_email: "" }) // o envía usuario para limitar allowCredentials
+      });
+
+      const optionsObj = (typeof optionsRaw === 'string') ? JSON.parse(optionsRaw) : optionsRaw;
+      const requestOpts = toRequestOptions(optionsObj);
+
+      showIn('loginMsg', 'Abre el prompt del sistema…');
+      const assertion = await navigator.credentials.get(requestOpts);
+      if (!assertion) throw new Error('navigator.credentials.get() devolvió null');
+
+      const payload = {
+        id: assertion.id,
+        rawId: bufferToBase64url(assertion.rawId),
+        type: assertion.type,
+        response: {
+          clientDataJSON: bufferToBase64url(assertion.response.clientDataJSON),
+          authenticatorData: bufferToBase64url(assertion.response.authenticatorData),
+          signature: bufferToBase64url(assertion.response.signature),
+          userHandle: assertion.response.userHandle ? bufferToBase64url(assertion.response.userHandle) : null
+        },
+        clientExtensionResults: assertion.getClientExtensionResults ? assertion.getClientExtensionResults() : {},
+        authenticatorAttachment: assertion.authenticatorAttachment || null
+      };
+
+      showIn('loginMsg', 'Verificando en el servidor…');
+      const verifyRaw = await fetchOnce(URLS.loginVerify, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': CSRF,
+          'X-CSRF-Token': CSRF
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const verify = (typeof verifyRaw === 'string') ? JSON.parse(verifyRaw) : verifyRaw;
+      if (!verify.ok) throw new Error(verify.error || 'Fallo al verificar');
+
+      showIn('loginMsg', 'Autenticado ✓ redirigiendo…');
+      window.location.assign(verify.redirect || "{{ url_for('resident.dashboard') }}");
+    } catch (err) {
+      loginMsg.classList.add('text-danger');
+      showIn('loginMsg', 'Error: ' + (err?.message || err), true);
+      console.error(err);
+    }
+  }
+
+  // Handlers
+  document.getElementById('btnRegister')?.addEventListener('click', registerPasskey);
+  document.getElementById('btnLogin')?.addEventListener('click', loginWithPasskey);
+})();
+</script>
+
+<script>
+(() => {
+  const CSRF = "{{ csrf_token() }}";
+  // Placeholder numérico para que Jinja no rompa, luego lo reemplazamos en JS
+  const DELETE_URL_TPL = "{{ url_for('auth.webauthn_credential_delete', cred_id=0) }}";
+
+  // Fallback simple por si no tienes fetchOnce global
+  if (typeof window.fetchOnce !== 'function') {
+    window.fetchOnce = async (url, options) => {
+      const resp = await fetch(url, options);
+      const txt = await resp.text();
+      const ct = resp.headers.get('content-type') || '';
+      let data = txt;
+      if (ct.includes('application/json')) {
+        try { data = JSON.parse(txt); } catch {}
+      }
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}: ${typeof data === 'string' ? data : JSON.stringify(data)}`);
+      }
+      return data;
+    };
+  }
+
+  function buildDeleteUrl(credId) {
+    // Reemplaza solo el segmento final "/0" por "/<id>"
+    return DELETE_URL_TPL.replace(/\/0(?=\/|$)/, '/' + encodeURIComponent(credId));
+  }
+
+  // Expuesta globalmente porque la llamas desde onclick
+  window.deletePasskey = async (credId, btn) => {
+    if (!confirm('¿Eliminar esta passkey?')) return;
+
+    const li = btn.closest('li');
+    btn.disabled = true;
+
+    try {
+      const url = buildDeleteUrl(credId);
+      const res = await fetchOnce(url, {
+        method: 'POST', // o 'DELETE' si cambias el endpoint
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': CSRF, // quítalo si eximes CSRF
+        },
+        body: JSON.stringify({}),
+      });
+
+      // Aceptamos tanto string como objeto
+      const obj = (typeof res === 'string') ? JSON.parse(res) : res;
+
+      if (!obj || obj.ok !== true) {
+        throw new Error(obj && obj.error ? obj.error : 'Respuesta inesperada del servidor');
+      }
+
+      // Quita el <li> del DOM
+      if (li) li.remove();
+    } catch (err) {
+      console.error(err);
+      alert('No se pudo eliminar: ' + (err.message || err));
+      btn.disabled = false;
+    }
+  };
+
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('.js-del-passkey');
+    if (!btn) return;
+    const credId = Number(btn.dataset.credId);   // o parseInt(...,10)
+    deletePasskey(credId, btn);
+  });
+})();
+</script>
+
+
+{% endblock %}

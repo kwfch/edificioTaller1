@@ -1,0 +1,72 @@
+<!-- /edificio-login/app/residen/templates/resident/dashboard.html -->
+{% extends "base.html" %}
+{% block title %}Panel Residente{% endblock %}
+{% block content %}
+
+
+<!--Para intercambiar entre perfiles-->
+{% if config.get('DEBUG_IMPERSONATE') %}
+<form method="post" action="{{ url_for('auth.impersonate_by_role') }}" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="role" value="Administrador">
+  <button class="btn btn-sm btn-outline-secondary">Cambiar a Admin (pruebas)</button>
+</form>
+{% endif %}
+
+
+
+
+
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h4 mb-0">Panel de Residente</h1>
+  <span class="badge text-bg-success">Residente</span>
+  
+
+</div>
+
+
+<div class="main-hero p-3 mb-3 rounded">
+  <div class="d-flex align-items-center justify-content-between">
+    <div>
+      <h2 class="h5 mb-0">Bienvenido al panel</h2>
+      <div class="small text-body-secondary">Accede a tus funciones desde el menú lateral.</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12">
+    {% include 'resident/_recent_activity.html' %}
+  </div>
+  <div class="col-12">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h6 class="card-title mb-2">Residentes morosos</h6>
+        {% if morosos is defined and morosos %}
+          <ul class="list-unstyled mb-0">
+            {% for r in morosos %}
+              <li class="py-2 border-bottom d-flex justify-content-between align-items-center">
+                <div>
+                  <strong>{{ (r.usuario.username if r.usuario else ('Residente #' ~ r.id_residente)) }}</strong>
+                  <div class="small text-body-secondary">Departamento: {{ r.id_departamento or '-' }}</div>
+                </div>
+                <div>
+                  {% if r.moroso_mantenimiento %}
+                    <span class="badge bg-danger me-1">Mantenimiento</span>
+                  {% endif %}
+                  {% if r.moroso_alquiler %}
+                    <span class="badge bg-danger">Alquiler</span>
+                  {% endif %}
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="text-body-secondary">No hay residentes morosos registrados.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
